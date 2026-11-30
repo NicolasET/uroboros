@@ -35,7 +35,7 @@ Every phase goes the same way: the gate (A2), the review (B), the parsed report 
 
 ## Step B — Dispatch the reviewer
 
-Use the Agent tool to call `uroboros-reviewer` with the model and effort from the model protocol (the per-phase mapping if the user gave one). Put in its prompt:
+Use the Agent tool to call `uroboros-reviewer` with the model and effort from the model protocol (the per-phase mapping if the user gave one) — asked now, before the run's first review, unless they are recorded (model protocol, First use). Put in its prompt:
 
 - `INSTRUCTIONS:` `${CLAUDE_PLUGIN_ROOT}/references/reviewer-instructions.md` — first line.
 - `PHASE:` `goal`, `plan` or `implement`.

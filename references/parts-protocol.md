@@ -13,7 +13,7 @@ Read this when intake's split question (intake protocol, step 3) ends with parts
 
 ## P2 — The part draft
 
-After step 5 confirms, write `.uroboros/parts/<slug>/intake.md` for each part that starts now: a complete intake draft (intake protocol, The intake draft) for that part alone.
+After step 5 confirms, ask every model/effort choice not yet recorded — the parts are about to use all four roles, and each inherits them (model protocol, First use). Then write `.uroboros/parts/<slug>/intake.md` for each part that starts now: a complete intake draft (intake protocol, The intake draft) for that part alone.
 
 - `PART: <slug> — <scope>`, `MAIN: <absolute path of this checkout>` and `BASE: <branch> @ <sha>` (the current HEAD). The draft holds none of the user's text (hard rule 9): P3 adds where the part reads it.
 - ACTIVE FLAGS, the `UROBOROS:` line, `LANGUAGE`, every model/effort choice, `EARLIER FEATURES`, `SURFACES`, `READERS` and the size.

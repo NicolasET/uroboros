@@ -62,12 +62,12 @@ Leading `--` tokens in `$ARGUMENTS` are flags; everything after them is the idea
 
 | Flag | Effect |
 |---|---|
-| `--auto` | **Never call `AskUserQuestion` — except once, at the very start, for the model/effort choices** (model protocol). Every other would-be question (intake, findings, risks, approvals) is resolved by the assumption mechanism. Round cap and repeated items: step D. |
+| `--auto` | **Never call `AskUserQuestion` — except at the very start, for the model/effort choices no flag gives** (model protocol). Every other would-be question (intake, findings, risks, approvals) is resolved by the assumption mechanism. Round cap and repeated items: step D. |
 | `--only-business` | Ask **only product/business questions** (scope, behavior, user-visible data, UX, permissions, priorities). Purely technical questions — choices with no user-visible behavioral difference (library, pattern, internal structure, naming) — are resolved by the assumption mechanism. When unsure which side a question falls on, treat it as business and ask. |
 | `--reviewer=<model>:<effort>` | The reviewer's model/effort for the whole run. Skips that question; record the choice as user-given. |
 | `--implementer=<model>:<effort>` | Same, for the implementer. |
-| `--refuter=<model>:<effort>` | The refuter's model/effort. Without it the refuter runs on the reviewer's choice. |
-| `--verifier=<model>:<effort>` | The verifier's model/effort. Without it the verifier runs on the reviewer's choice for implement. |
+| `--refuter=<model>:<effort>` | Same, for the refuter. |
+| `--verifier=<model>:<effort>` | Same, for the verifier. |
 | `--rounds=N` | Max review rounds per phase (defaults and `--auto` behavior: step D). It also caps the Stop hook's automatic relaunches. |
 | `--parallel=N` | The first build round runs in waves of at most N implementers at the same time (implement protocol, Waves). Without it, or with `--parallel=1`, one implementer does all the work. |
 | `--goal` | Accepted and ignored: every run is what `--goal` selected before 1.0.0. Say so in one line when it is passed. |
@@ -82,7 +82,7 @@ Leading `--` tokens in `$ARGUMENTS` are flags; everything after them is the idea
 
 1. Parse the flags and read the question protocol: nothing is asked before it is read.
 2. Find what the run already recorded, by the cases below, and restore it. A fresh run has nothing recorded: create `.uroboros/intake.md` now, holding its `SESSION:` line — the question hook guards only a session that line or the marker names.
-3. Read the model protocol, settle the model choices that are not recorded, and apply your own model guide.
+3. Read the model protocol and apply your own model guide. Each role's model choice is asked when that role is first used — under `--auto`, all of them now (model protocol, First use).
 4. Read the plugin version, the project notes and the glossary, and list the earlier features (intake protocol, Project records; question protocol, Earlier features).
 
 The cases, from the input after stripping flags:

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // PreToolUse hook (matcher "AskUserQuestion") for Uroboros. The plugin never
-// marks an option as recommended (AGENTS.md invariant 6), but AskUserQuestion's
-// own tool description asks the model to add "(Recommended)" to the option it
-// recommends. This hook refuses such a question in the session that owns a run
-// — the active-run marker, or the intake draft's SESSION line before the marker
-// exists — and tells the orchestrator to ask it again without the mark. It
-// emits nothing on ANY doubt: unreadable input, no run, another session's run.
+// marks an option of a question about the product as recommended (AGENTS.md
+// invariant 6), but AskUserQuestion's own tool description asks the model to add
+// "(Recommended)" to the option it recommends. This hook refuses such a question
+// in the session that owns a run — the active-run marker, or the intake draft's
+// SESSION line before the marker exists — and tells the orchestrator to ask it
+// again without the mark. The one question it lets through is the model and
+// effort question (model protocol, Recommended choices), known by its options.
+// It emits nothing on ANY doubt: unreadable input, no run, another session's run.
 
 'use strict';
 
@@ -23,6 +25,11 @@ const WORDS =
   'consigliat[ao]|predefinit[ao]|' +
   'recomendad[ao]|padr[ãa]o';
 const MARK = new RegExp(`[(\\[]\\s*(?:${WORDS})\\s*[)\\]]`, 'i');
+
+// The model and effort question: every option of one question is a model family,
+// every option of another is an effort level, and both are in the same call.
+const FAMILIES = ['fable', 'opus', 'sonnet', 'haiku'];
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 function quiet() {
   process.exit(0);
@@ -43,16 +50,34 @@ function ownsRun(cwd, sessionId) {
   }
 }
 
+const marked = (option) => [option.label, option.description].some((text) => typeof text === 'string' && MARK.test(text));
+
+/** Whether every option of the question is one of `names`, once a mark is taken off its label. */
+function optionsAre(question, names) {
+  const options = question && Array.isArray(question.options) ? question.options : [];
+  return (
+    options.length > 0 &&
+    options.every((o) => o && typeof o.label === 'string' && names.includes(o.label.replace(MARK, '').trim().toLowerCase()))
+  );
+}
+
+/** The questions of the call that may mark one option: the family and the effort questions, when the call holds both. */
+function modelQuestions(questions) {
+  const families = questions.filter((q) => optionsAre(q, FAMILIES));
+  const efforts = questions.filter((q) => optionsAre(q, EFFORTS));
+  return families.length && efforts.length ? [...families, ...efforts] : [];
+}
+
+/** The label of the first option marked where no mark is allowed; empty when there is none. */
 function markedOption(questions) {
   if (!Array.isArray(questions)) return '';
+  const allowed = modelQuestions(questions);
   for (const q of questions) {
     if (!q || !Array.isArray(q.options)) continue;
-    for (const o of q.options) {
-      if (!o) continue;
-      for (const text of [o.label, o.description]) {
-        if (typeof text === 'string' && MARK.test(text)) return typeof o.label === 'string' ? o.label : text;
-      }
-    }
+    const marks = q.options.filter((o) => o && marked(o));
+    // A model or effort question marks one option at most; any other question marks none.
+    const excess = allowed.includes(q) ? marks.slice(1) : marks;
+    if (excess.length) return typeof excess[0].label === 'string' ? excess[0].label : String(excess[0].description);
   }
   return '';
 }
@@ -89,7 +114,8 @@ process.stdin.on('end', () => {
         permissionDecision: 'deny',
         permissionDecisionReason:
           `Uroboros: the option "${label}" is marked as recommended, suggested, preferred or default. ` +
-          'A Uroboros run never marks an option that way (Question protocol, "No option is recommended"), ' +
+          'A Uroboros run marks an option only in the model and effort question, one per question ' +
+          '(Question protocol, "No option is recommended"), ' +
           "even though AskUserQuestion's own description asks for it. Remove the mark and ask the same question again.",
       },
     })
