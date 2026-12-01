@@ -1,0 +1,16 @@
+# Resume protocol — picking up an interrupted run
+
+Read when a start finds no new idea (SKILL.md, Phase −1): an empty input or one that says to resume or continue, a relaunch by the Stop hook, or a compaction. After a compaction the plugin's SessionStart hook (`hooks/resume-context.js`) names the run skill, this file, the state file and the marker for the owning session to re-read before it goes on with this check. A relaunch by the Stop hook reads again no protocol it has already read (SKILL.md, Your context): where a case below says to read a protocol, it reads only one not yet in its context.
+
+## What was interrupted
+
+- `.uroboros/intake.md` exists → the run was interrupted during intake. Restore its ACTIVE FLAGS (overridden by flags on this invocation), its decision tree and its logs, and continue the intake protocol from the recorded frontier.
+- The marker names a run that is `"active"` or `"stopped"` and whose state file shows it incomplete → resume it. Write this session's id into `session_id` and `"active"` into `status` with Edit (SKILL.md, Your context), restore the recorded ACTIVE FLAGS, re-resolve the MODEL GUIDES, and read the protocol of the recorded point: the loop protocol always; the plan protocol while a large run's plan is not CLEAN; the implement protocol from the first implementer dispatch on; the verify protocol during verification. Check open dispatches and stale results (loop protocol) and base drift (implement protocol, step A, item 2), then continue from the recorded point — never from intake.
+- The marker names a run that is `"complete"` and whose state file holds `JOINT REPORT: pending` → read the parts protocol and follow P5.
+- Neither → tell the user there is nothing to resume and ask for an idea.
+
+## Runs from earlier versions
+
+**A run started before 1.0.0 on this flow** (`--goal`) resumes like any other. A size recorded as `standard` reads as *medium*. Its state file holds the idea and the user's messages as typed: it is that run's record and is not rewritten, and what the user types from now on goes to a private record. One without `IDEA ITEMS` was started before 0.32.0: list them from the recorded idea.
+
+**An unfinished run of spec-kit's pipeline.** A resume that finds one — a marker with `mode: "sdd"`, or a state file under `specs/` whose phases are specify to implement — does not continue it: those phases left the plugin in 1.0.0. Tell the user that 0.32.0 can finish it, or that a new run can start from it: its `spec.md` and `plan.md` read as references, and its decisions count as an earlier feature's, so nothing decided is asked again. Change nothing in that folder.

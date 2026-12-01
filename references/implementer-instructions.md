@@ -70,4 +70,5 @@ Rules:
 - `status: BLOCKED` whenever you hit a product/design ambiguity — never guess to stay "DONE".
 - `current:` is what the orchestrator shows the user as the present state — the user never sees this report or the code. Quote the code or artifact text (or paraphrase it tightly); do not restate `ambiguity:`. Write `absent` when nothing addresses it.
 - Number `blocked_on` items `B1`, `B2`, … within this report. The ids in the state file are run-global ids the orchestrator assigned; do not continue or reuse them.
+- **Cite, do not paste.** One line per item. No command output, log or file content goes into the report: cite `path:line`, or the command that reproduces a result and the result in one line — the exit code, the failing assertion, the status and the part of a body or output that decides it. A field that asks for a quote — `current:`, `proof`, `expected`, the exact text in `unrequested` — keeps it, at the length the field states.
 - Be terse and factual. No prose outside the block. You do not talk to the user; the orchestrator does.

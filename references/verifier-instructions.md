@@ -79,4 +79,6 @@ rechecked:        # only the observed items FIXED names
 created: <paths, or none>
 ```
 
+**Cite, do not paste.** One line per item. No command output, log or file content goes into the report: cite `path:line`, or the command that reproduces a result and the result in one line — the exit code, the failing assertion, the status and the part of a body or output that decides it. A field that asks for a quote — `current:`, `proof`, `expected`, the exact text in `unrequested` — keeps it, at the length the field states.
+
 Be terse. No prose outside the block.

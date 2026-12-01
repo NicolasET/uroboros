@@ -40,3 +40,5 @@ results:
 ```
 
 The orchestrator logs your `proof` in the project's files: cite `PRIVATE_RECORD` by id (`D12`, `I3`) and never quote it. Be terse. No prose outside the block.
+
+**Cite, do not paste.** One line per item. No command output, log or file content goes into the report: cite `path:line`, or the command that reproduces a result and the result in one line — the exit code, the failing assertion, the status and the part of a body or output that decides it. A field that asks for a quote — `current:`, `proof`, `expected`, the exact text in `unrequested` — keeps it, at the length the field states.

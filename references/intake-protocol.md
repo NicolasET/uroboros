@@ -32,7 +32,7 @@ Read in full on a fresh run and on a resume during intake. Its first section, Pr
 
 The feature has no folder until the last section, so intake keeps its working state in `.uroboros/intake.md`: `SESSION: <this session's id>` (a resume rewrites it with its own id; the question hook reads it), `PRIVATE RECORD: <its path>`, the `UROBOROS:` line, ACTIVE FLAGS, `LANGUAGE`, `EARLIER FEATURES`, the model/effort choices, `IDEA ITEMS`, `SURFACES`, `READERS` and `SIZE` (step 2), the decision tree (settled and open nodes), the DECISION LOG, the ASSUMPTION LOG and, at the end, `GOAL DRAFT` (step 6). It exists from the start of the run, with its `SESSION:` line (SKILL.md, Phase −1); fill it after step 2 and rewrite it after every round.
 
-The draft holds your restatements only. What the user typed — the idea, each message, each answer — goes to the private record (hard rule 9), which is `…/uroboros/private/intake-<this session's id>.md` until the last section renames it for the feature. The draft's `PRIVATE RECORD:` line holds its path, so a resume by another session finds it.
+The draft holds your restatements only. What the user typed — the idea, each message, each answer — goes to the private record (hard rule 9), which is `…/uroboros/private/intake-<this session's id>.md` until the last section renames it for the feature. The draft's `PRIVATE RECORD:` line holds its path, so a resume by another session finds it. What it holds, and where it lives without git: question protocol, The private record.
 
 ## Step 1 — The idea
 
@@ -106,9 +106,11 @@ Draft `goal.md` in the intake draft as `GOAL DRAFT`, in English, from what step 
 
 ## Branch, state file and marker
 
+`<slug>` is a short kebab-case name derived from the goal (e.g. `pause-listing`).
+
 1. Record the current branch and its commit as `BASE BRANCH: <name> @ <sha>` (`none` without git or on a detached HEAD), then create the feature branch with plain git (`git checkout -b goal/<slug>`); if git is unavailable, continue without a branch.
 2. Create `.uroboros/<slug>/goal.md` from `GOAL DRAFT`, and `.uroboros/<slug>/loop-state.md` with the feature and its branch, and — copied from the intake draft — the `UROBOROS:` line, ACTIVE FLAGS, `LANGUAGE`, `EARLIER FEATURES`, the model/effort choices, `IDEA ITEMS`, `SURFACES`, `READERS`, `SIZE`, the DECISION LOG and the ASSUMPTION LOG so far, plus `BASE BRANCH` and an empty section per phase and round. Rename the private record to `<slug>.md` and record that path in the state file as `PRIVATE RECORD:`. Delete `.uroboros/intake.md` once the copy is written.
-3. Write the marker (SKILL.md, The marker), with the round cap of SKILL.md (The run, by size) as its `rounds_max`. From this point the Stop hook keeps this session alive until you set a terminal status.
+3. Write the marker (SKILL.md, hard rule 2) with the Write tool (SKILL.md, Your context), `.uroboros/active-run.json`: `{"mode": "goal", "feature": "<slug>", "dir": ".uroboros/<slug>", "state_file": ".uroboros/<slug>/loop-state.md", "session_id": "<this session's id>", "status": "active", "rounds_used": 0, "relaunches": 0, "rounds_max": <the round cap of SKILL.md (The run, by size), or null when there is none>}`; a part session adds `"part": "<slug>"` (parts protocol, P4). **One active run per repo:** if the marker already shows `"active"` for another `session_id`, ask per the question protocol before writing yours — *Take it over* (the other session's run is no longer kept alive or resumed) / *Stop this run*. *(Under `--auto`: take it over, recorded as `A<n>`.)* From this point the Stop hook keeps this session alive until you set a terminal status.
 4. Tell the user in one line where `goal.md` can be read.
 
 Then read the loop protocol. A medium or large run goes on with the review of `goal.md`; a small run goes straight to the build rounds.

@@ -1,6 +1,6 @@
 # Loop protocol — review, fold, advance
 
-Read when `goal.md` is written, before the first review, and again on every resume after intake.
+Read when `goal.md` is written, before the first review, and again on every resume after intake that follows a compaction or starts a new session (SKILL.md, Your context).
 
 ## Contents
 

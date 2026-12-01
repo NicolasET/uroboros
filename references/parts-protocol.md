@@ -37,7 +37,7 @@ Record each part under `PARTS` in `loop-state.md`: its slug, how it was started,
 - If this worktree already holds an intake draft or an unfinished run, it is a resume: Phase −1 as written.
 - Otherwise read the draft at that path. If `git merge-base --is-ancestor <BASE sha> HEAD` fails, this worktree does not start from the commit the idea was split at: stop, tell the user, change nothing.
 - Copy the draft to `.uroboros/intake.md`, add `SESSION: <this session's id>`, and resume it as an interrupted intake (Phase −1) whose frontier is empty and whose step 5 is confirmed: go on from intake protocol, step 6. Copy the private record the draft names to `…/uroboros/private/<part slug>.md`: this session's messages and answers go to that copy. Intake is confirmed: none of it is asked again, and the recorded model/effort choices are not re-confirmed — the user gave them in this same intake. A decision the draft lacks is asked in the phase that finds it, as in any run.
-- The marker (SKILL.md, The marker) carries `"part": "<slug>"`. The Loop Report is also written to `<dir>/loop-report.md`.
+- The marker (intake protocol, Branch, state file and marker) carries `"part": "<slug>"`. The Loop Report is also written to `<dir>/loop-report.md`.
 - Everything else is a run like any other: its own questions, reviews, gate, verification and report. It never commits and never writes outside its worktree, except its own private record in the shared `.git`.
 
 ## P5 — The main part waits, then reports once

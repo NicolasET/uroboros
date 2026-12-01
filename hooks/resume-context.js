@@ -7,8 +7,8 @@
 
 'use strict';
 
-const fs = require('fs');
 const path = require('path');
+const { markerPath, readMarker } = require('./run-marker');
 
 const pluginRoot = path.resolve(__dirname, '..');
 
@@ -38,7 +38,7 @@ process.stdin.on('end', () => {
 
   let run;
   try {
-    run = JSON.parse(fs.readFileSync(path.join(cwd, '.uroboros', 'active-run.json'), 'utf8'));
+    run = readMarker(cwd);
   } catch (_) {
     quiet();
     return;
@@ -63,7 +63,12 @@ process.stdin.on('end', () => {
     return;
   }
 
-  const read = [path.join(pluginRoot, 'skills', 'run', 'SKILL.md'), path.resolve(cwd, stateFile), path.join(cwd, '.uroboros', 'active-run.json')];
+  const read = [
+    path.join(pluginRoot, 'skills', 'run', 'SKILL.md'),
+    path.join(pluginRoot, 'references', 'resume-protocol.md'),
+    path.resolve(cwd, stateFile),
+    markerPath(cwd),
+  ];
 
   process.stdout.write(
     JSON.stringify({
@@ -73,7 +78,7 @@ process.stdin.on('end', () => {
           // Worded as facts, as the hooks reference asks of SessionStart context.
           `Uroboros run "${run.feature || 'unknown'}" is active in this session, and the session's context was just compacted. ` +
           `The run's rules and its state are on disk, in these files: ${read.join(', ')}. ` +
-          `A compacted run goes on from those files, read in full, starting at the resume check (Phase −1) — open dispatches, stale results, base drift — and continues from the point the state file records.`,
+          `A compacted run goes on from those files, read in full, starting at the resume check (Phase −1 and the resume protocol) — open dispatches, stale results, base drift — and continues from the point the state file records.`,
       },
     })
   );

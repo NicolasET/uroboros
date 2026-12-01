@@ -58,9 +58,55 @@ function checkCitedPaths() {
   return failures;
 }
 
+/** The frontmatter block of an agent file, or null when it has none. */
+function agentFrontmatter(role) {
+  const file = path.join(ROOT, 'agents', `uroboros-${role}.md`);
+  if (!fs.existsSync(file)) return null;
+  const parts = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(read(file));
+  return parts ? parts[1] : null;
+}
+
+const frontmatterField = (frontmatter, key) => (new RegExp(`^${key}:\\s*(.+)$`, 'm').exec(frontmatter) || [])[1];
+
+/** The Recommended choices table of the model protocol: role (lowercase) → { family, effort } (lowercase). */
+function recommendedRows() {
+  const rows = new Map();
+  const lines = read(path.join(ROOT, 'references', 'model-protocol.md')).split(/\r?\n/);
+  const header = lines.findIndex((l) => /^\|\s*Role\s*\|\s*Family\s*\|\s*Effort\s*\|/.test(l));
+  if (header < 0) return rows;
+  for (const line of lines.slice(header + 2)) {
+    if (!line.startsWith('|')) break;
+    const [role, family, effort] = line.split('|').slice(1).map((cell) => cell.trim().toLowerCase());
+    rows.set(role, { family, effort });
+  }
+  return rows;
+}
+
+/** Each agent's frontmatter repeats the Recommended choices row of the role it is named for (model protocol): it runs only when a dispatch carries no model. */
+function checkAgentDefaults() {
+  const rows = recommendedRows();
+  if (!rows.size) return ['references/model-protocol.md: no Recommended choices table (| Role | Family | Effort |) found'];
+  const failures = [];
+  for (const role of ROLES) {
+    const frontmatter = agentFrontmatter(role);
+    const row = rows.get(role);
+    if (!frontmatter) continue; // reported by checkAgents
+    if (!row) {
+      failures.push(`references/model-protocol.md: Recommended choices has no row for the ${role}`);
+      continue;
+    }
+    const model = frontmatterField(frontmatter, 'model');
+    const effort = frontmatterField(frontmatter, 'effort');
+    if (model !== row.family || effort !== row.effort) {
+      failures.push(`agents: uroboros-${role}.md is ${model}/${effort}; its Recommended choices row is ${row.family}/${row.effort}`);
+    }
+  }
+  return failures;
+}
+
 /**
  * One agent per role, and nothing else: effort is passed on each dispatch, so no per-effort variant exists.
- * Each agent is a thin pointer to its role file — its frontmatter names it and sets a default model and effort,
+ * Each agent is a thin pointer to its role file — its frontmatter names it and repeats its role's recommended model and effort,
  * and its body sends the subagent to the `INSTRUCTIONS:` line instead of carrying rules of its own.
  */
 function checkAgents() {
@@ -82,13 +128,32 @@ function checkAgents() {
       continue;
     }
     const [, frontmatter, body] = parts;
-    const field = (key) => (new RegExp(`^${key}:\\s*(.+)$`, 'm').exec(frontmatter) || [])[1];
+    const field = (key) => frontmatterField(frontmatter, key);
     if (field('name') !== `uroboros-${role}`) failures.push(`agents: uroboros-${role}.md is named ${field('name')}`);
     if (!field('model')) failures.push(`agents: uroboros-${role}.md sets no default model`);
     if (!EFFORTS.includes(field('effort'))) failures.push(`agents: uroboros-${role}.md has effort ${field('effort')}; expected one of ${EFFORTS.join(', ')}`);
     if (!body.includes('INSTRUCTIONS:')) failures.push(`agents: uroboros-${role}.md does not point to its INSTRUCTIONS: line`);
     if (body.trim().split(/\r?\n/).length > 3) failures.push(`agents: uroboros-${role}.md carries more than a pointer — role rules live in references/${role}-instructions.md`);
   }
+  return failures;
+}
+
+/**
+ * The four role contracts carry the same *Cite, do not paste* line, word for word (model protocol, Short reports):
+ * a role subagent reads only its own instructions file, so the rule is copied into each and kept alike here.
+ */
+function checkCiteRule() {
+  const marker = '**Cite, do not paste.**';
+  const failures = [];
+  const lines = new Map();
+  for (const role of ['reviewer', 'refuter', 'implementer', 'verifier']) {
+    const file = `references/${role}-instructions.md`;
+    const found = read(path.join(ROOT, file)).split(/\r?\n/).filter((l) => l.includes(marker));
+    if (found.length !== 1) failures.push(`${file} has ${found.length} "${marker}" lines; expected 1`);
+    else lines.set(file, found[0].slice(found[0].indexOf(marker)).trim());
+  }
+  const distinct = new Set(lines.values());
+  if (distinct.size > 1) failures.push(`the "${marker}" line differs between ${[...lines.keys()].join(', ')}`);
   return failures;
 }
 
@@ -167,7 +232,8 @@ function checkFlags() {
   const skill = read(path.join(ROOT, 'skills', 'run', 'SKILL.md'));
   const readme = read(path.join(ROOT, 'README.md'));
   const hint = (/^argument-hint:\s*(.*)$/m.exec(skill) || [])[1] || '';
-  const flags = [...skill.matchAll(/^\|\s*`(--[a-z-]+)/gm)].map((m) => m[1]);
+  // A row may name several flags in its first cell: `--reviewer=`, `--implementer=` …
+  const flags = [...skill.matchAll(/^\|\s*(`--[^|]*)\|/gm)].flatMap((row) => [...row[1].matchAll(/`(--[a-z-]+)/g)].map((m) => m[1]));
   if (!flags.length) return ['skills/run/SKILL.md: no flag table found'];
   for (const flag of new Set(flags)) {
     if (!hint.includes(flag)) failures.push(`skills/run/SKILL.md: flag ${flag} is missing from argument-hint`);
@@ -181,7 +247,9 @@ function checkFlags() {
 const CHECKS = [
   ['cited paths exist', checkCitedPaths],
   ['one thin agent per role', checkAgents],
+  ['agent defaults match Recommended choices', checkAgentDefaults],
   ['report values match the templates', checkReportValues],
+  ['one cite rule in the four role contracts', checkCiteRule],
   ['JSON parses', checkJson],
   ['hooks pass node --check', checkHookSyntax],
   ['plugin.json matches CHANGELOG', checkVersion],

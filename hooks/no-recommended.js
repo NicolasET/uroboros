@@ -13,6 +13,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { readMarker } = require('./run-marker');
 
 // A mark is a parenthesized or bracketed word meaning "recommended", "suggested",
 // "preferred" or "default" in the languages the plugin's users write in. Only the
@@ -37,7 +38,7 @@ function quiet() {
 
 function ownsRun(cwd, sessionId) {
   try {
-    const run = JSON.parse(fs.readFileSync(path.join(cwd, '.uroboros', 'active-run.json'), 'utf8'));
+    const run = readMarker(cwd);
     if (run && run.status === 'active' && run.session_id === sessionId) return true;
   } catch (_) {
     // no marker yet: intake may be in progress

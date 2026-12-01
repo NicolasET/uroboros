@@ -16,6 +16,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { markerPath: markerPathOf, readMarker } = require('./run-marker');
 
 function allow() {
   process.exit(0);
@@ -44,10 +45,10 @@ process.stdin.on('end', () => {
     // the owner check below allows the stop
   }
 
-  const markerPath = path.join(cwd, '.uroboros', 'active-run.json');
+  const markerPath = markerPathOf(cwd);
   let run;
   try {
-    run = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+    run = readMarker(cwd);
   } catch (_) {
     allow();
     return;
