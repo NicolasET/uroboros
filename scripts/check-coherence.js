@@ -68,37 +68,99 @@ function agentFrontmatter(role) {
 
 const frontmatterField = (frontmatter, key) => (new RegExp(`^${key}:\\s*(.+)$`, 'm').exec(frontmatter) || [])[1];
 
-/** The Recommended choices table of the model protocol: role (lowercase) → { family, effort } (lowercase). */
-function recommendedRows() {
-  const rows = new Map();
+const FAMILY_EFFORT = /^([a-z]+),\s*([a-z]+)$/;
+
+/**
+ * The Recommended choices table of the model protocol — its header starts `| Role |` and every other cell reads `<Family>, <effort>`:
+ * { columns: [type of work, …], rows: role → { [column]: { family, effort } } }, all lower case.
+ */
+function recommendedTable() {
   const lines = read(path.join(ROOT, 'references', 'model-protocol.md')).split(/\r?\n/);
-  const header = lines.findIndex((l) => /^\|\s*Role\s*\|\s*Family\s*\|\s*Effort\s*\|/.test(l));
-  if (header < 0) return rows;
-  for (const line of lines.slice(header + 2)) {
-    if (!line.startsWith('|')) break;
-    const [role, family, effort] = line.split('|').slice(1).map((cell) => cell.trim().toLowerCase());
-    rows.set(role, { family, effort });
+  const cells = (line) => line.split('|').slice(1, -1).map((c) => c.trim().toLowerCase());
+  for (let i = 0; i < lines.length - 2; i++) {
+    if (!/^\|\s*Role\s*\|/.test(lines[i])) continue;
+    const body = [];
+    for (let j = i + 2; j < lines.length && lines[j].startsWith('|'); j++) body.push(cells(lines[j]));
+    if (!body.length || !body.every((row) => row.length > 1 && row.slice(1).every((c) => FAMILY_EFFORT.test(c)))) continue;
+    const columns = cells(lines[i]).slice(1);
+    const rows = new Map(
+      body.map((row) => [
+        row[0],
+        Object.fromEntries(
+          columns.map((column, k) => {
+            const [, family, effort] = FAMILY_EFFORT.exec(row[k + 1] || '') || [];
+            return [column, { family, effort }];
+          })
+        ),
+      ])
+    );
+    return { columns, rows };
   }
-  return rows;
+  return null;
 }
 
-/** Each agent's frontmatter repeats the Recommended choices row of the role it is named for (model protocol): it runs only when a dispatch carries no model. */
+/** The column the agents' frontmatter repeats, as the model protocol's fallback names it: "frontmatter repeats its role's cell under *<column>*". */
+function frontmatterColumn() {
+  const m = /frontmatter repeats its role's cell under \*([^*]+)\*/.exec(read(path.join(ROOT, 'references', 'model-protocol.md')));
+  return m ? m[1].trim().toLowerCase() : null;
+}
+
+/** The table and the frontmatter column, or the failure that stops a check that needs them. */
+function recommendedOrFailure() {
+  const table = recommendedTable();
+  if (!table) return { failure: 'references/model-protocol.md: no Recommended choices table (| Role | <type of work> … | with "<Family>, <effort>" cells) found' };
+  return { table };
+}
+
+/**
+ * The family and the effort no cell may mark, as AGENTS.md invariant 6 names them ("never <Family> and never `<effort>`"), so the
+ * check reads the rule from the invariant instead of copying it.
+ */
+function neverMarked() {
+  const m = /never ([A-Z][a-z]+) and never `([a-z]+)`/.exec(read(path.join(ROOT, 'AGENTS.md')));
+  return m ? { family: m[1].toLowerCase(), effort: m[2] } : null;
+}
+
+/** No cell of Recommended choices marks the family or the effort AGENTS.md invariant 6 says is never marked (model protocol, Recommended choices). */
+function checkNeverMarked() {
+  const { table, failure } = recommendedOrFailure();
+  if (failure) return [failure];
+  const never = neverMarked();
+  if (!never) return ['AGENTS.md: invariant 6 does not name what the model question never marks ("never <Family> and never `<effort>`")'];
+  const failures = [];
+  for (const [role, row] of table.rows) {
+    for (const [col, cell] of Object.entries(row)) {
+      if (cell.family === never.family) failures.push(`references/model-protocol.md: Recommended choices marks ${cell.family} for the ${role} (${col}); AGENTS.md invariant 6 never marks it`);
+      if (cell.effort === never.effort) failures.push(`references/model-protocol.md: Recommended choices marks effort ${cell.effort} for the ${role} (${col}); AGENTS.md invariant 6 never marks it`);
+      if (!EFFORTS.includes(cell.effort)) failures.push(`references/model-protocol.md: Recommended choices marks effort ${cell.effort} for the ${role} (${col}); the efforts are ${EFFORTS.join(', ')}`);
+    }
+  }
+  return failures;
+}
+
+/**
+ * Each agent's frontmatter repeats its role's cell of Recommended choices in the column the model protocol names — it runs only
+ * when a dispatch carries no model (model protocol, When `AskUserQuestion` is unavailable).
+ */
 function checkAgentDefaults() {
-  const rows = recommendedRows();
-  if (!rows.size) return ['references/model-protocol.md: no Recommended choices table (| Role | Family | Effort |) found'];
+  const { table, failure } = recommendedOrFailure();
+  if (failure) return [failure];
+  const column = frontmatterColumn();
+  if (!column) return ["references/model-protocol.md: the fallback does not name the column the agents' frontmatter repeats (\"… cell under *<column>*\")"];
+  if (!table.columns.includes(column)) return [`references/model-protocol.md: the frontmatter column "${column}" is not a column of Recommended choices (${table.columns.join(', ')})`];
   const failures = [];
   for (const role of ROLES) {
     const frontmatter = agentFrontmatter(role);
-    const row = rows.get(role);
     if (!frontmatter) continue; // reported by checkAgents
-    if (!row) {
+    const cell = (table.rows.get(role) || {})[column];
+    if (!cell) {
       failures.push(`references/model-protocol.md: Recommended choices has no row for the ${role}`);
       continue;
     }
     const model = frontmatterField(frontmatter, 'model');
     const effort = frontmatterField(frontmatter, 'effort');
-    if (model !== row.family || effort !== row.effort) {
-      failures.push(`agents: uroboros-${role}.md is ${model}/${effort}; its Recommended choices row is ${row.family}/${row.effort}`);
+    if (model !== cell.family || effort !== cell.effort) {
+      failures.push(`agents: uroboros-${role}.md is ${model}/${effort}; its Recommended choices cell under ${column} is ${cell.family}/${cell.effort}`);
     }
   }
   return failures;
@@ -247,7 +309,8 @@ function checkFlags() {
 const CHECKS = [
   ['cited paths exist', checkCitedPaths],
   ['one thin agent per role', checkAgents],
-  ['agent defaults match Recommended choices', checkAgentDefaults],
+  ['agent frontmatter matches its Recommended choices cell', checkAgentDefaults],
+  ['no Recommended choices cell marks what invariant 6 never marks', checkNeverMarked],
   ['report values match the templates', checkReportValues],
   ['one cite rule in the four role contracts', checkCiteRule],
   ['JSON parses', checkJson],

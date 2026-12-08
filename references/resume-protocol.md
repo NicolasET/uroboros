@@ -13,4 +13,6 @@ Read when a start finds no new idea (SKILL.md, Phase −1): an empty input or on
 
 **A run started before 1.0.0 on this flow** (`--goal`) resumes like any other. A size recorded as `standard` reads as *medium*. Its state file holds the idea and the user's messages as typed: it is that run's record and is not rewritten, and what the user types from now on goes to a private record. One without `IDEA ITEMS` was started before 0.32.0: list them from the recorded idea.
 
+**A run started before 1.4.0** has no `WORK` line: model protocol, On a resume.
+
 **An unfinished run of spec-kit's pipeline.** A resume that finds one — a marker with `mode: "sdd"`, or a state file under `specs/` whose phases are specify to implement — does not continue it: those phases left the plugin in 1.0.0. Tell the user that 0.32.0 can finish it, or that a new run can start from it: its `spec.md` and `plan.md` read as references, and its decisions count as an earlier feature's, so nothing decided is asked again. Change nothing in that folder.

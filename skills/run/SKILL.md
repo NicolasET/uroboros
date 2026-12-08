@@ -47,7 +47,7 @@ Leading `--` tokens in `$ARGUMENTS` are flags; everything after them is the idea
 
 | Flag | Effect |
 |---|---|
-| `--auto` | **Never call `AskUserQuestion` — except at the very start, for the model/effort choices no flag gives** (model protocol). Every other question (intake, findings, risks, approvals) goes to the assumption mechanism. Round cap and repeated items: step D. |
+| `--auto` | **Never call `AskUserQuestion` — except right after intake's step 2, for the model/effort choices no flag gives** (model protocol). Every other question (intake, findings, risks, approvals) goes to the assumption mechanism. Round cap and repeated items: step D. |
 | `--only-business` | Ask **only product/business questions**; a purely technical one goes to the assumption mechanism (question protocol, Business or technical). |
 | `--reviewer=`, `--implementer=`, `--refuter=`, `--verifier=` `<model>:<effort>` | That role's model/effort for the whole run. Skips its question; record the choice as user-given. |
 | `--rounds=N` | Max review rounds per phase (defaults and `--auto` behavior: step D). It also caps the Stop hook's automatic relaunches. |
@@ -64,7 +64,7 @@ Leading `--` tokens in `$ARGUMENTS` are flags; everything after them is the idea
 
 1. Parse the flags and read the question protocol: nothing is asked before it is read.
 2. Find what the run already recorded, by the cases below, and restore it. A fresh run has nothing recorded: create `.uroboros/intake.md` now, holding its `SESSION:` line — the question hook guards only a session that line or the marker names.
-3. Read the model protocol and apply your own model guide. Each role's model choice is asked when that role is first used — under `--auto`, all of them now (model protocol, First use).
+3. Read the model protocol and apply your own model guide. Each role's model choice is asked when that role is first used — under `--auto`, all at once (model protocol, First use).
 4. Read the plugin version, the project notes and the glossary, and list the earlier features (intake protocol, Project records; question protocol, Earlier features).
 
 The cases, from the input after stripping flags:

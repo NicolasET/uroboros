@@ -7,16 +7,16 @@ Read this when intake's split question (intake protocol, step 3) ends with parts
 ## P1 — Which parts start now
 
 - Record the parts in the intake draft as `PARTS`: per part a slug, its scope in one line, and `after: <slug>` when it needs code another part writes. A worktree starts from a commit and the plugin never commits (hard rule 6), so one part cannot see another's code: only parts without `after:` start now. A part with `after:` goes to **Out of scope** as a future run, named with the part it waits for.
-- Intake goes on for the whole tree: every part's decisions, each asked once and recorded with the parts it applies to. Step 5's summary groups them by part and gives each part its own size.
+- Intake goes on for the whole tree: every part's decisions, each asked once and recorded with the parts it applies to. Step 5's summary groups them by part and gives each part its own size and type of work.
 - No part session starts, the other parts become future runs, and the user is told why, when there is no git repository or HEAD is detached.
 - Uncommitted changes outside `.uroboros/` (`git status --porcelain`) are not in a new worktree. List them and ask per the question protocol — a question about the run, never sent to the refuter: *Start the parts without these changes* / *Only this part now*.
 
 ## P2 — The part draft
 
-After step 5 confirms, ask every model/effort choice not yet recorded — the parts are about to use all four roles, and each inherits them (model protocol, First use). Then write `.uroboros/parts/<slug>/intake.md` for each part that starts now: a complete intake draft (intake protocol, The intake draft) for that part alone.
+After step 5 confirms, ask every model/effort choice not yet recorded — the parts are about to use all four roles, and each inherits them (model protocol, First use). Each question marks the cell of *Hard work* when any part that starts now is hard, naming that part and its signal; of *Feature against a spec* otherwise. Then write `.uroboros/parts/<slug>/intake.md` for each part that starts now: a complete intake draft (intake protocol, The intake draft) for that part alone.
 
 - `PART: <slug> — <scope>`, `MAIN: <absolute path of this checkout>` and `BASE: <branch> @ <sha>` (the current HEAD). The draft holds none of the user's text (hard rule 9): P3 adds where the part reads it.
-- ACTIVE FLAGS, the `UROBOROS:` line, `LANGUAGE`, every model/effort choice, `EARLIER FEATURES`, `SURFACES`, `READERS` and the size.
+- ACTIVE FLAGS, the `UROBOROS:` line, `LANGUAGE`, every model/effort choice, `EARLIER FEATURES`, `SURFACES`, `READERS`, the size and the type of work.
 - Every `IDEA ITEMS` entry, each marked with the part that carries it: this part builds its own, and the reviewer reads the others as carried elsewhere.
 - Every DECISION LOG entry that applies to the part, under the id it has here; what is out of scope, the other parts among them.
 - `INTAKE: confirmed`. No `SESSION:` line: the part session writes its own.

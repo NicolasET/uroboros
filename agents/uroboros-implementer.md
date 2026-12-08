@@ -2,8 +2,8 @@
 name: uroboros-implementer
 description: Uroboros implementer (the maker). Dispatched only by /uroboros:run for the build rounds, with the model and effort the user chose; not for use outside a uroboros run. Writes the code for an approved feature and returns an IMPLEMENTER-REPORT; reports ambiguities instead of guessing.
 tools: Read, Write, Edit, Bash, Grep, Glob
-model: sonnet
-effort: high
+model: opus
+effort: medium
 color: blue
 ---
 
