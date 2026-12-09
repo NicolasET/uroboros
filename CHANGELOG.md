@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.1 — 2026-12-09
+
+Three wording fixes from 1.4.0's release-candidate run, where an orchestrator read a rule in a way its text allowed.
+
+- **The model question's labels are the bare names.** Under `--auto` one run labeled the family options "Fable (último lanzamiento)"; with a word beside the family name the question hook no longer knew the call as the model question and refused its mark, and the run asked again with bare labels. The model protocol now says a label holds the family or effort name and, on the marked option, the mark — nothing else; what the option is goes in its description. The hook is unchanged.
+- **A session that cannot ask records one assumption per role.** The headless run recorded one `A1` for the four roles, naming the cell but not the column. The model protocol now asks for one `A<n>` per role, naming its cell and the type of work it came from.
+- **Under `--auto` the size and the type of work carry their assumption in the line itself.** On a Sonnet orchestrator both were recorded as "(set by the run)", though a note after the rule asked for an assumption. Intake's step 2 now shows the `--auto` form in the record's format, `(set by the run; assumed — A<n>)`, the form the Opus runs wrote.
+- **No testbed run:** a patch changes wording only (AGENTS.md, How a change is made, step 5).
+
 ## 1.4.0 — 2026-12-08
 
 The model question's mark follows the type of work. Intake now says whether the idea is a feature built against its spec or hard work, by a closed list of signals, and each role's question marks what the testbed measured to lose nothing on that kind of work, measured on uroboros 1.3.0 for both kinds.
