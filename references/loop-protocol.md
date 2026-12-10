@@ -12,6 +12,7 @@ Read when `goal.md` is written, before the first review, and again on every resu
 - Step E — advance
 - The build rounds
 - A size that proves too small
+- A choice that proves too low
 - Working-tree snapshots
 - Open dispatches and stale results
 - Closing the run
@@ -20,17 +21,17 @@ Read when `goal.md` is written, before the first review, and again on every resu
 
 | Phase | What B judges | Who makes it | Runs on |
 |---|---|---|---|
-| `goal` | `goal.md` | you, at intake | medium, large |
-| `plan` | `plan.md` | you (plan protocol) | large |
+| `goal` | `goal.md` | you, at intake | every size but small |
+| `plan` | `plan.md` | you (plan protocol) | large, very large |
 | `implement` | the run's diff, each build round | the implementer (implement protocol) | every size |
 
-Every phase goes the same way: the gate (A2), the review (B), the parsed report (C), the relay and the fold (D) — repeated until CLEAN-with-evidence — and then you advance (E). On a medium or large run no implementer is dispatched before `goal.md` is CLEAN-with-evidence; on a large run, nor before `plan.md` is.
+Every phase goes the same way: the gate (A2), the review (B), the parsed report (C), the relay and the fold (D) — repeated until CLEAN-with-evidence — and then you advance (E). On every size but small no implementer is dispatched before `goal.md` is CLEAN-with-evidence; on a large or very large run, nor before `plan.md` is.
 
 **A small run has no `goal` phase.** `goal.md` is not reviewed on its own. Every review of the build rounds carries `GOAL_REVIEW: pending` until one returns `CLEAN` with it: the reviewer applies the goal profile and the implement profile in one pass, and that `CLEAN` needs evidence for every `I<n>` and every `AC-<n>`. Record `GOAL_REVIEW: done` in `loop-state.md` then. A finding it raises about `goal.md` is folded into `goal.md` by you; the implementer brings the code in line on its next dispatch.
 
 ## Step A2 — The hard gate (the part that can actually fail)
 
-- **`implement`:** run the project's checks — the commands the project itself configures to test, lint, and type-check or build its code, in whatever language it uses. **Discover them once** (the project notes first, then the check steps of its CI workflow, its task runner or manifest scripts — e.g. a `Makefile`, `package.json` or `pyproject.toml` — and, on a large run, the plan's *How to run it*), **record the exact commands in `loop-state.md`, and reuse that recorded list on every later round and on resume** — do not re-derive them each time; running a known command is cheaper than reasoning it out again. A kind of check the project does not configure — no linter, no type checker (in a compiled language the build is that check) — is recorded as `none` with where you looked; never install or invent a tool to fill it. A check the run itself sets up (a criterion adds a test runner or a linter) joins the recorded list from then on. No command at all is asked about (implement protocol, step A). Capture pass/fail and the failing output. A red check is run once more, unchanged, only to tell a flaky one from a broken one; it never turns the gate green (implement protocol, Flaky checks). A failure means the round is **not done** no matter how good the code looks — record it and treat it as a blocking item in step D. Never advance past a red gate. Three kinds of failure do not count toward it: a check dropped under `--auto` per step D, a failure the gate baseline recorded before the run and the user (or `--auto`) left out of the gate (implement protocol, step A), and a flaky check the user (or `--auto`) left out of the gate (implement protocol, Flaky checks).
+- **`implement`:** run the project's checks — the commands the project itself configures to test, lint, and type-check or build its code, in whatever language it uses. **Discover them once** (the project notes first, then the check steps of its CI workflow, its task runner or manifest scripts — e.g. a `Makefile`, `package.json` or `pyproject.toml` — and, on a large or very large run, the plan's *How to run it*), **record the exact commands in `loop-state.md`, and reuse that recorded list on every later round and on resume** — do not re-derive them each time; running a known command is cheaper than reasoning it out again. A kind of check the project does not configure — no linter, no type checker (in a compiled language the build is that check) — is recorded as `none` with where you looked; never install or invent a tool to fill it. A check the run itself sets up (a criterion adds a test runner or a linter) joins the recorded list from then on. No command at all is asked about (implement protocol, step A). Capture pass/fail and the failing output. A red check is run once more, unchanged, only to tell a flaky one from a broken one; it never turns the gate green (implement protocol, Flaky checks). A failure means the round is **not done** no matter how good the code looks — record it and treat it as a blocking item in step D. Never advance past a red gate. Three kinds of failure do not count toward it: a check dropped under `--auto` per step D, a failure the gate baseline recorded before the run and the user (or `--auto`) left out of the gate (implement protocol, step A), and a flaky check the user (or `--auto`) left out of the gate (implement protocol, Flaky checks).
 - **`goal` and `plan`:** the gate is B's `CLEAN`-*with-evidence* in step C. There is no suite to run, so the proof is B citing positive evidence for every criterion the phase defines.
 
 ## Step B — Dispatch the reviewer
@@ -43,7 +44,7 @@ Use the Agent tool to call `uroboros-reviewer` with the model and effort from th
 - `RUN_MODE:` the active flags (or `default`).
 - `STATE_FILE:` the path to `loop-state.md` (tell B to read it first), and `PRIVATE_RECORD:` the private record's absolute path (hard rule 9).
 - `EARLIER_FEATURES:` the paths listed under `EARLIER FEATURES` (question protocol, Earlier features), if any.
-- `GOAL_FILE:` the absolute path of `goal.md`; on a large run, `PLAN_FILE:` the absolute path of `plan.md` once it exists.
+- `GOAL_FILE:` the absolute path of `goal.md`; on a large or very large run, `PLAN_FILE:` the absolute path of `plan.md` once it exists.
 - `DECISION LOG:` the live summary of everything the user has already decided.
 - On `implement`: the run's diff per Working-tree snapshots — `RUN_DIFF:` (and `FOLD_DIFF:` from round 2), `git diff --stat <BASE TREE> <ROUND TREE n>` and the changed-file list; the **gate result** from A2 (pass/fail and any failing output); `REVIEW_RULES:` when the project has review rules (implement protocol, Review rules); and, on a small run, `GOAL_REVIEW: pending` until a review returned CLEAN with it (The phases).
 - `MODEL GUIDE:` the reviewer section of the guide for its resolved release, verbatim — only if one applies (model protocol).
@@ -80,7 +81,7 @@ Run the Model check on its `model:` line and the Contract check first (model pro
 
 Write the phase's closing record to `loop-state.md` (status: done, inferences caught, items the refuter answered, questions answered, defects mitigated, risks accepted, assumptions made, gate result, verification result for `implement`, files changed). Emit a one-line summary, followed by the items the refuter answered and the defects mitigated without a question (question protocol, The record answers first), and continue automatically. Do not ask permission to advance.
 
-After the review of `goal.md` and after the review of `plan.md` — on a small run, after the first build round's review — the summary ends with the **growth line**, in the user's language: how many things the idea asked for (`IDEA ITEMS`), how many acceptance criteria `goal.md` holds, on a large run how many groups the plan holds, and how many `leave_out: yes` questions so far were answered with something to build and how many left out. Record it as `GROWTH:` under the phase.
+After the review of `goal.md` and after the review of `plan.md` — on a small run, after the first build round's review — the summary ends with the **growth line**, in the user's language: how many things the idea asked for (`IDEA ITEMS`), how many acceptance criteria `goal.md` holds, on a large or very large run how many groups the plan holds, and how many `leave_out: yes` questions so far were answered with something to build and how many left out. Record it as `GROWTH:` under the phase.
 
 ## The build rounds
 
@@ -91,13 +92,32 @@ Before the first one, read `${CLAUDE_PLUGIN_ROOT}/references/implement-protocol.
 3. **Review.** Dispatch the reviewer with `PHASE: implement` (step B). CLEAN requires evidence per acceptance criterion plus a green gate.
 4. **Fold.** Refute and relay findings and risks (steps C–D); record every resolution; re-dispatch the implementer with them and the sweep of step D; re-run the gate; re-dispatch the reviewer.
 
-On CLEAN-with-evidence and a green gate, read `${CLAUDE_PLUGIN_ROOT}/references/verify-protocol.md` and verify against each `AC-<n>`; the rounds end when verification passes. A failed scenario or probe is the next round's fix. The round cap and repeated items follow step D.
+On CLEAN-with-evidence and a green gate, read `${CLAUDE_PLUGIN_ROOT}/references/verify-protocol.md` and verify against each `AC-<n>`; the rounds end when verification passes. A failed scenario or probe is the next round's fix. The round cap and repeated items follow step D. The signals of A choice that proves too low are checked as model protocol, Signals, says.
 
 **A criterion that appears mid-run.** When a free-text answer during the rounds asks for something the product must do that no `AC-<n>` states, confirm it with one question per the question protocol, restating the answer: *Add it as an acceptance criterion* / *No, it was not a new requirement*. Added: append it to `goal.md` as the next `AC-<n>` with a `D<n>`, and to `IDEA ITEMS` as the next `I<n>`; the next review verifies it as a fold of `goal.md`, and verification checks it like the others.
 
 ## A size that proves too small
 
-When a finding, a `BLOCKED` item or the run's diff shows what a larger size's definition names (intake protocol, step 2), say what showed it and ask per the question protocol: *Go on as sized* / *Treat it as <size>*. Treated as the larger size, the run does that size's steps not yet done before the next implementer dispatch — the branches of the decision tree intake did not walk, asked as an intake round; the review of `goal.md` when no review has judged it; on *large*, the plan (plan protocol) — and takes its round cap, written to `rounds_max` in the marker. A run that began small also asks **Stop when** (intake protocol, step 4). Record the new `SIZE` with the answer. *(Under `--auto`: treat it as the larger size, as `A<n>`.)*
+When a finding, a `BLOCKED` item or the run's diff shows what a larger size's definition names (intake protocol, step 2), say what showed it and ask per the question protocol: *Go on as sized* / *Treat it as <size>*. Treated as the larger size, the run does that size's steps not yet done before the next implementer dispatch — the branches of the decision tree intake did not walk, asked as an intake round; the review of `goal.md` when no review has judged it; on *large* or *very large*, the plan (plan protocol); on *very large*, the groups not yet built go group by group (implement protocol, Group by group) — and takes its round cap, written to `rounds_max` in the marker. A run that began small also asks **Stop when** (intake protocol, step 4). Record the new `SIZE` and `LEVEL` with the answer (intake protocol, step 2). *(Under `--auto`: treat it as the larger size, as `A<n>`.)*
+
+## A choice that proves too low
+
+Signals, each a recorded fact (checked as model protocol, Signals, says):
+- implementer: a gate check, a `proof` finding, a finding or a failed scenario comes back unchanged in the round right after its fix; or the cap is exhausted with a gate failure left;
+- reviewer: verification fails after the reviewer's `CLEAN` for the second time in the run;
+- verifier: its report changed a project file (V2) or gave a `not-run` reason its instructions do not name;
+- any role: its report still breaks the contract after its repair.
+
+**The current pair** is the pair the dispatch that produced the signal ran on. When a signal fires, write the role's `short` line for that pair to the model record (intake protocol, Project records), then ask one question, before the role's next dispatch, saying the role, what it runs on and what was seen. Options, labelled `<Family> · <effort>`:
+- the current pair;
+- the next effort up — none when the current effort is `xhigh` or `max`: `max` is never offered;
+- the next family at one effort lower, never below `low` — the families go Haiku, Sonnet, Opus, Fable, so none on Fable.
+
+The mark goes on the next effort while the current one is below `high`, otherwise on the next family; when that option is not offered, nothing is marked. When nothing is left to offer besides the current pair (Fable at `xhigh` or `max`), no question is asked: the signal is only recorded.
+
+The question is about the run (question protocol, The record answers first). Each label is the pair and, on the marked option, the mark — nothing else: the question hook knows the question by those labels. The answer is a `D<n>` and governs the role's later dispatches. When the current pair is chosen, that role is not asked again in the run; its later signals are still recorded. After a raise to another family, re-resolve the role's release and its model guide before its next dispatch (model protocol, Model guides), so the Model check compares with the new release. *(Under `--auto`, or when `AskUserQuestion` is unavailable: nothing changes and nothing is asked.)*
+
+Every time a signal fires, record `MODEL SIGNAL: <role> on <Family> · <effort> — <what was seen>; <outcome>` where the run's state is — the intake draft during intake, `loop-state.md` after. `<outcome>` is what was answered when the question was asked (`chose <Family> · <effort>`), and `would mark <Family> · <effort>` — or `would mark nothing` — when it was not. The Loop Report lists them right after its first line.
 
 ## Working-tree snapshots — what this run changed
 
@@ -118,9 +138,9 @@ GIT_INDEX_FILE="$idx" git add -A && GIT_INDEX_FILE="$idx" git write-tree
 
 ## Open dispatches and stale results — a long run is not lost
 
-- **Open dispatches.** Before every Agent call, write `DISPATCH OPEN: <role> <phase or round> <session_id>` in `loop-state.md` — an implementer of a wave also names its group after the round (`implementer round 1 G2 <session_id>`), and an implementer's line ends with its `PRE TREE` — and remove it when you read the report. A resume that finds one open: the same session (the Stop hook relaunched it, or its context was compacted) keeps waiting for the completion notification — unless the hook's message says no subagent is running, which means the dispatch is lost: use its report if the completion notification is already in the conversation, otherwise dispatch it again. Another session dispatches it again and never assumes its result.
+- **Open dispatches.** Before every Agent call, write `DISPATCH OPEN: <role> <phase or round> <session_id>` in `loop-state.md` — an implementer of a wave, or of a very large run's group, also names its group after the round (`implementer round 1 G2 <session_id>`), and an implementer's line ends with its `PRE TREE` — and remove it when you read the report. A resume that finds one open: the same session (the Stop hook relaunched it, or its context was compacted) keeps waiting for the completion notification — unless the hook's message says no subagent is running, which means the dispatch is lost: use its report if the completion notification is already in the conversation, otherwise dispatch it again. Another session dispatches it again and never assumes its result.
 - **Stale results.** From the first build round on, every gate run, review and verification records the snapshot it ran on (`on tree <id>`), and `LAST TREE: <id>` in `loop-state.md` follows the latest recorded snapshot — each `ROUND TREE`, and the one each gate run and verification ran on. A resume with no open dispatch takes a snapshot; if it differs from `LAST TREE`, it lists the files (`git diff --name-status <LAST TREE> <snapshot>`) and asks the question of verify protocol V2 before anything recorded is used. *(Under `--auto`: stop and report.)*
 
 ## Closing the run
 
-When verification passes, set the marker's `status` to `"complete"`, write the closing record in `loop-state.md`, write the project notes and the glossary (intake protocol, Project records), then read `${CLAUDE_PLUGIN_ROOT}/references/loop-report.md` and produce the Loop Report it specifies. A run whose state file holds `PARTS` first waits for them (parts protocol, P5). Do not commit anything. A change the user asks for in this session after the report reopens the loop (implement protocol, After the run closes).
+When verification passes, set the marker's `status` to `"complete"`, write the closing record in `loop-state.md`, write the project notes, the glossary and the model record's closing lines (intake protocol, Project records), then read `${CLAUDE_PLUGIN_ROOT}/references/loop-report.md` and produce the Loop Report it specifies. A run whose state file holds `PARTS` first waits for them (parts protocol, P5). Do not commit anything. A change the user asks for in this session after the report reopens the loop (implement protocol, After the run closes).

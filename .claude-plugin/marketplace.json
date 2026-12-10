@@ -6,7 +6,7 @@
     {
       "name": "uroboros",
       "source": "./",
-      "description": "Zero-inference loop engineering for Claude Code: one idea to working code, sized small, medium or large, with an orchestrator, an independent reviewer, a runtime-chosen implementer and a verifier that uses the product."
+      "description": "Zero-inference loop engineering for Claude Code: one idea to working code, sized small, medium, large or very large, with an orchestrator, an independent reviewer, a runtime-chosen implementer and a verifier that uses the product."
     }
   ]
 }

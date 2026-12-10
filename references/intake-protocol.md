@@ -4,10 +4,10 @@ Read in full on a fresh run and on a resume during intake. Its first section, Pr
 
 ## Contents
 
-- Project records — the version line, the project notes, the glossary
+- Project records — the version line, the project notes, the glossary, the model record
 - The intake draft
 - Step 1 — the idea
-- Step 2 — the blind-spot pass, the size and the type of work
+- Step 2 — the blind-spot pass, the size, the type of work and the level
 - Step 3 — the decision tree
 - Step 4 — the rounds of questions
 - Step 5 — the shared-understanding check
@@ -28,9 +28,16 @@ Read in full on a fresh run and on a resume during intake. Its first section, Pr
 - **Read** it at the start of every run, fresh or resumed. The question protocol uses the user's terms (Call things what the user calls them); `goal.md` and `plan.md` use the artifacts' terms.
 - **Write** it at the end of the run, without a question, in every mode: add each thing of this feature the user named, with the term the artifacts gave it; when the user named a thing differently this run, rewrite its entry with their new word. The Loop Report lists each entry added or changed. The file is left uncommitted like every other change.
 
+**Model record — `.uroboros/model-record.md`.** How each role's model and effort did on this project, so the next run's effort marks follow it (model protocol, Recommended choices, *The project's model record*). Read at the start of every run, fresh or resumed; written without a question, in every mode, and left uncommitted like every other change. One line per role and pair: `- <role> · <family> · <effort> · level <n> — <short | enough | slack>: <the fact> (<feature>, <date>, <release>)`, `<release>` being the exact release the pair ran on, as `MODEL GUIDES` records it (model protocol, Model guides).
+
+- `short`: a signal of loop protocol, *A choice that proves too low*, fired on that pair; the fact is what was seen, as its `MODEL SIGNAL` says. Written when the signal fires, with the pair that was running — in every mode, whether or not the question is asked and whatever is answered — so a run that stops still leaves it.
+- `slack`, implementer only: every gate run of round 1 was green on its first run — on a very large run, every run between groups too — round 1's review returned `CLEAN`, and the first verification passed; the fact says so. A checker never records `slack`: one that found nothing cannot be told from one that missed.
+- `enough`: neither `short` nor `slack`; `short` wins when both hold. The fact is how many dispatches the role made on that pair.
+- When the run closes (loop protocol, Closing the run), write the line of each role's final pair — `enough`, or `slack` for an implementer that meets it — unless that pair already has its `short` line from this run. A role the run never dispatched gets no line.
+
 ## The intake draft — `.uroboros/intake.md`
 
-The feature has no folder until the last section, so intake keeps its working state in `.uroboros/intake.md`: `SESSION: <this session's id>` (a resume rewrites it with its own id; the question hook reads it), `PRIVATE RECORD: <its path>`, the `UROBOROS:` line, ACTIVE FLAGS, `LANGUAGE`, `EARLIER FEATURES`, the model/effort choices, `IDEA ITEMS`, `SURFACES`, `READERS`, `SIZE` and `WORK` (step 2), the decision tree (settled and open nodes), the DECISION LOG, the ASSUMPTION LOG and, at the end, `GOAL DRAFT` (step 6). It exists from the start of the run, with its `SESSION:` line (SKILL.md, Phase −1); fill it after step 2 and rewrite it after every round.
+The feature has no folder until the last section, so intake keeps its working state in `.uroboros/intake.md`: `SESSION: <this session's id>` (a resume rewrites it with its own id; the question hook reads it), `PRIVATE RECORD: <its path>`, the `UROBOROS:` line, ACTIVE FLAGS, `LANGUAGE`, `EARLIER FEATURES`, the model/effort choices and every `MODEL SIGNAL` (loop protocol, A choice that proves too low), `IDEA ITEMS`, `SURFACES`, `READERS`, `SIZE`, `WORK` and `LEVEL` (step 2), the decision tree (settled and open nodes), the DECISION LOG, the ASSUMPTION LOG and, at the end, `GOAL DRAFT` (step 6). It exists from the start of the run, with its `SESSION:` line (SKILL.md, Phase −1); fill it after step 2 and rewrite it after every round.
 
 The draft holds your restatements only. What the user typed — the idea, each message, each answer — goes to the private record (hard rule 9), which is `…/uroboros/private/intake-<this session's id>.md` until the last section renames it for the feature. The draft's `PRIVATE RECORD:` line holds its path, so a resume by another session finds it. What it holds, and where it lives without git: question protocol, The private record.
 
@@ -38,9 +45,9 @@ The draft holds your restatements only. What the user typed — the idea, each m
 
 Read the idea. If it references files (e.g. `@docs/something.md`), read them. Write the idea to the private record as `IDEA`, as typed. Record the language the idea is written in as `LANGUAGE: <language>` — every question of the run uses it (question protocol, Plain words).
 
-The refuter is the first role intake uses: ask its model and effort right before the first batch of questions is sent to it — after step 2, so the question can mark its type of work — unless they are recorded (model protocol, First use). No role is dispatched before its own choice is recorded.
+The refuter is the first role intake uses: ask its model and effort right before the first batch of questions is sent to it — after step 2, so the question can mark by the run's level — unless they are recorded (model protocol, First use). No role is dispatched before its own choice is recorded.
 
-## Step 2 — The blind-spot pass, the size and the type of work
+## Step 2 — The blind-spot pass, the size, the type of work and the level
 
 Before interrogating, explore the codebase around the idea (Grep/Glob/Read) and surface the user's **unknown unknowns**: prior work in the same area, existing invariants or conventions the idea touches, and decisions the idea silently implies that the user has probably not considered. Turn what you find into questions in step 4 — the point of intake is to surface decisions before they get expensive, not to fill a checklist.
 
@@ -50,17 +57,19 @@ Before interrogating, explore the codebase around the idea (Grep/Glob/Read) and 
 
 **Size — sets the route.** With what the pass found, score the idea on three signals and take the largest size any signal reaches:
 
-| Signal | small | medium | large |
-|---|---|---|---|
-| Reach | configuration, copy or one module | new behavior in one flow or surface | several flows, surfaces or systems that depend on each other |
-| Risk | no item of the risk list | one item | stored data migrated or reshaped, a step that cannot be undone, or two or more items |
-| Open technical design | none: the change is obvious once the code is read | one choice to make | several, or approaches that differ in what the user or the data would see |
+| Signal | small | medium | large | very large |
+|---|---|---|---|---|
+| Reach | configuration, copy or one module | new behavior in one flow or surface | several flows, surfaces or systems that depend on each other | a whole area of the product built or rebuilt: several features that depend on each other and cannot ship one without the others |
+| Risk | no item of the risk list | one item | stored data migrated or reshaped, a step that cannot be undone, or two or more items | what makes a run large, in two or more systems or stores at once |
+| Open technical design | none: the change is obvious once the code is read | one choice to make | several, or approaches that differ in what the user or the data would see | how the systems are divided or talk to each other is itself open |
+
+Features that could ship independently are not a very large run: they are split (step 3).
 
 **Risk list:** stored data or an effect that cannot be undone; security or permissions; a contract others consume (a public API, a shared interface, an export); concurrency; delivery or environment.
 
-Counts of files, lines or tests never decide the size. Record it in the draft as `SIZE: <size> — <the signal that set it>: <the fact behind it> (set by the run)` — under `--auto`, ending `(set by the run; assumed — A<n>)` with that `A<n>` in the ASSUMPTION LOG (SKILL.md, Assumption mechanism) — and tell the user the size and that signal in one line, with the type of work (below). The size is your classification, never a decision: step 5 states it for the user to correct, and a size the user gives is theirs (`set by the user`). An answer during intake that changes a signal changes the size: record the new one the same way. What each size runs: SKILL.md, The run, by size. A size that proves too small after intake: loop protocol.
+Counts of files, lines or tests never decide the size. Record it in the draft as `SIZE: <size> — <the signal that set it>: <the fact behind it> (set by the run)` — under `--auto`, ending `(set by the run; assumed — A<n>)` with that `A<n>` in the ASSUMPTION LOG (SKILL.md, Assumption mechanism) — and tell the user the size and that signal in one line, with the type of work and the level (below). The size is your classification, never a decision: step 5 states it for the user to correct, and a size the user gives is theirs (`set by the user`). An answer during intake that changes a signal changes the size: record the new one the same way. What each size runs: SKILL.md, The run, by size. A size that proves too small after intake: loop protocol.
 
-**Type of work — sets which cell of Recommended choices applies.** With what the pass found, check the idea against this closed list. A signal is present only when a fact of the idea, the user's messages or the code matches its words; none is inferred from how hard the work looks.
+**Type of work — adds to the level.** With what the pass found, check the idea against this closed list. A signal is present only when a fact of the idea, the user's messages or the code matches its words; none is inferred from how hard the work looks.
 
 | Signal | Present when |
 |---|---|
@@ -70,7 +79,13 @@ Counts of files, lines or tests never decide the size. Record it in the draft as
 | Security or money | the change touches sign-in, permissions or secrets, or charges, pays, refunds or calculates what someone owes or holds (payments, balances, totals to charge); showing, sorting or filtering prices does not count |
 | Refactor across modules | existing code in two or more modules must be restructured, not only added to |
 
-Any signal makes the work **hard**; none makes it a **feature** built against its spec. Record it in the draft as `WORK: hard — <signal>: <the fact behind it, restated> (set by the run)` (restated as SKILL.md, Private record, says), one `<signal>: <fact>` per signal present, or `WORK: feature — no signal of the list (set by the run)` — under `--auto` either line ends `(set by the run; assumed — A<n>)`, as the size does — and tell the user the type and its signals in the line that tells the size. Like the size it is your classification, never a decision: step 5 states it for the user to correct, and a type the user gives is theirs (`set by the user`). An answer during intake that adds or removes a signal changes it: record the new one the same way. After intake it is never reopened, and a model choice already recorded is never asked again because it changed. It decides which options the model question marks — and, in a session that cannot ask, the cell each role runs on (model protocol, Recommended choices and When `AskUserQuestion` is unavailable): it is not written to `goal.md` and no review checks it. *(Under `--auto`: tell the user the line, then ask the model questions — model protocol, First use.)*
+Any signal makes the work **hard**; none makes it a **feature** built against its spec. Record it in the draft as `WORK: hard — <signal>: <the fact behind it, restated> (set by the run)` (restated as SKILL.md, Private record, says), one `<signal>: <fact>` per signal present, or `WORK: feature — no signal of the list (set by the run)` — under `--auto` either line ends `(set by the run; assumed — A<n>)`, as the size does — and tell the user the type and its signals in the line that tells the size. Like the size it is your classification, never a decision: step 5 states it for the user to correct, and a type the user gives is theirs (`set by the user`). An answer during intake that adds or removes a signal changes it: record the new one the same way. After intake it is never reopened. It only adds to the level: it is not written to `goal.md` and no review checks it.
+
+**Level — sets the rung of Recommended choices.** The size counts 1 (small) to 4 (very large); hard work adds 1. Record `LEVEL: <n> — <size>[, hard work]`.
+
+It changes whenever the size or the type of work changes, and a model choice already recorded is never asked again because it changed. It decides which options the model questions mark — and, in a session that cannot ask, what each role runs on (model protocol, Recommended choices and When `AskUserQuestion` is unavailable). *(Under `--auto`: tell the user the line, then ask the model questions — model protocol, First use.)*
+
+After step 2, one line: the model this session runs on and the setting that fits the orchestrator at the run's level (model protocol, Recommended choices, *The orchestrator*), with `/model` and `/effort` as the way to change it.
 
 ## Step 3 — The decision tree
 
@@ -96,11 +111,11 @@ Intake has no round cap: rounds go on until the frontier is empty — every bran
 
 ## Step 5 — The shared-understanding check, intake's one confirmation
 
-Before drafting `goal.md`, show the user, in their language, one summary: each idea item and where it goes (an acceptance criterion of this feature, out of scope with the answer that put it there, another part); the completion condition with its check and each acceptance criterion, in plain words; the decisions settled; what stays out of scope; the surfaces in and out of scope; how each reader treats the new state; the Stop when conditions; what the refuter answered from the record, with its source; and — on its own line, worded as your classification for the user to correct, never as something agreed — the run's **size** and the signal that set it, with what that size runs and its round cap, and its **type of work** with each signal found and its fact (or that none was found) and that it only decides which model the run's questions mark.
+Before drafting `goal.md`, show the user, in their language, one summary: each idea item and where it goes (an acceptance criterion of this feature, out of scope with the answer that put it there, another part); the completion condition with its check and each acceptance criterion, in plain words; the decisions settled; what stays out of scope; the surfaces in and out of scope; how each reader treats the new state; the Stop when conditions; what the refuter answered from the record, with its source; and — on its own line, worded as your classification for the user to correct, never as something agreed — the run's **size** and the signal that set it, with what that size runs and its round cap, its **type of work** with each signal found and its fact (or that none was found), and the **level** they give, which only decides which options the run's model questions mark.
 
 **The values intake wrote** (step 4) are confirmed here. A value the record gives is stated once, at the point of the summary it belongs to, with its source. The values with no source go together in a last block, *Chosen by the run — nothing you said gives them*, one line each: where it applies and what it says. A run-chosen value that stands for real data is checked against it first (question protocol, Verify before you ask). On *Matches*, each value is a user decision (`D<n>`, confirmed as written). A value the user changes under *Something is off* is recorded as they wrote it and reopens no branch; a change requested without a new value is asked on its own.
 
-The summary states only what the user decided, what the record answered, the values intake wrote, and what the idea says in words that admit one reading: a reading of the user's words that admits another — what "without losing its ranking" keeps: the score, or the position — is asked as a question in step 4 first, never stated here as settled. Ask via `AskUserQuestion` whether it matches what they want (Matches / Something is off). If something is off, reopen the affected branches and run more rounds; a size or a type of work the user corrects is theirs, and an answer that does not mention them keeps yours. Nothing is approved after this: `goal.md` is written from what this summary confirms. *(Skipped under `--auto` — record that it was skipped.)*
+The summary states only what the user decided, what the record answered, the values intake wrote, and what the idea says in words that admit one reading: a reading of the user's words that admits another — what "without losing its ranking" keeps: the score, or the position — is asked as a question in step 4 first, never stated here as settled. Ask via `AskUserQuestion` whether it matches what they want (Matches / Something is off). If something is off, reopen the affected branches and run more rounds; a size or a type of work the user corrects is theirs, and the level follows it, and an answer that does not mention them keeps yours. Nothing is approved after this: `goal.md` is written from what this summary confirms. *(Skipped under `--auto` — record that it was skipped.)*
 
 ## Step 6 — `goal.md`
 
@@ -121,8 +136,8 @@ Draft `goal.md` in the intake draft as `GOAL DRAFT`, in English, from what step 
 `<slug>` is a short kebab-case name derived from the goal (e.g. `pause-listing`).
 
 1. Record the current branch and its commit as `BASE BRANCH: <name> @ <sha>` (`none` without git or on a detached HEAD), then create the feature branch with plain git (`git checkout -b goal/<slug>`); if git is unavailable, continue without a branch.
-2. Create `.uroboros/<slug>/goal.md` from `GOAL DRAFT`, and `.uroboros/<slug>/loop-state.md` with the feature and its branch, and — copied from the intake draft — the `UROBOROS:` line, ACTIVE FLAGS, `LANGUAGE`, `EARLIER FEATURES`, the model/effort choices, `IDEA ITEMS`, `SURFACES`, `READERS`, `SIZE`, `WORK`, the DECISION LOG and the ASSUMPTION LOG so far, plus `BASE BRANCH` and an empty section per phase and round. Rename the private record to `<slug>.md` and record that path in the state file as `PRIVATE RECORD:`. Delete `.uroboros/intake.md` once the copy is written.
+2. Create `.uroboros/<slug>/goal.md` from `GOAL DRAFT`, and `.uroboros/<slug>/loop-state.md` with the feature and its branch, and — copied from the intake draft — the `UROBOROS:` line, ACTIVE FLAGS, `LANGUAGE`, `EARLIER FEATURES`, the model/effort choices, every `MODEL SIGNAL`, `IDEA ITEMS`, `SURFACES`, `READERS`, `SIZE`, `WORK`, `LEVEL`, the DECISION LOG and the ASSUMPTION LOG so far, plus `BASE BRANCH` and an empty section per phase and round. Rename the private record to `<slug>.md` and record that path in the state file as `PRIVATE RECORD:`. Delete `.uroboros/intake.md` once the copy is written.
 3. Write the marker (SKILL.md, hard rule 2) with the Write tool (SKILL.md, Your context), `.uroboros/active-run.json`: `{"mode": "goal", "feature": "<slug>", "dir": ".uroboros/<slug>", "state_file": ".uroboros/<slug>/loop-state.md", "session_id": "<this session's id>", "status": "active", "rounds_used": 0, "relaunches": 0, "rounds_max": <the round cap of SKILL.md (The run, by size), or null when there is none>}`; a part session adds `"part": "<slug>"` (parts protocol, P4). **One active run per repo:** if the marker already shows `"active"` for another `session_id`, ask per the question protocol before writing yours — *Take it over* (the other session's run is no longer kept alive or resumed) / *Stop this run*. *(Under `--auto`: take it over, recorded as `A<n>`.)* From this point the Stop hook keeps this session alive until you set a terminal status.
 4. Tell the user in one line where `goal.md` can be read.
 
-Then read the loop protocol. A medium or large run goes on with the review of `goal.md`; a small run goes straight to the build rounds.
+Then read the loop protocol. Every size but small goes on with the review of `goal.md`; a small run goes straight to the build rounds.

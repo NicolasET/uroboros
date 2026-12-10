@@ -68,99 +68,179 @@ function agentFrontmatter(role) {
 
 const frontmatterField = (frontmatter, key) => (new RegExp(`^${key}:\\s*(.+)$`, 'm').exec(frontmatter) || [])[1];
 
-const FAMILY_EFFORT = /^([a-z]+),\s*([a-z]+)$/;
+const MODEL_PROTOCOL = path.join(ROOT, 'references', 'model-protocol.md');
+const tableCells = (line) => line.split('|').slice(1, -1).map((c) => c.trim().toLowerCase());
+const unstar = (cell) => cell.replace(/\*$/, '');
+
+/** The first table of `file` (the model protocol by default) whose header reads `| <first> | 1 | 2 | … |` — a column per level: its levels and body rows. */
+function protocolTable(first, file = MODEL_PROTOCOL) {
+  const lines = read(file).split(/\r?\n/);
+  const header = lines.findIndex((line) => {
+    const cells = tableCells(line);
+    return line.startsWith('|') && cells[0] === first.toLowerCase() && cells.length > 1 && cells.slice(1).every((c) => /^\d+$/.test(c));
+  });
+  if (header < 0) return null;
+  const body = [];
+  for (let j = header + 2; j < lines.length && lines[j].startsWith('|'); j++) body.push(tableCells(lines[j]));
+  return { columns: tableCells(lines[header]).slice(1), body };
+}
 
 /**
- * The Recommended choices table of the model protocol — its header starts `| Role |` and every other cell reads `<Family>, <effort>`:
- * { columns: [type of work, …], rows: role → { [column]: { family, effort } } }, all lower case.
+ * The ladder of Recommended choices — header `| Role · family | 1 | … |`, each row `<Role> · <Family>` (or `Every role · <Family>`)
+ * and an effort per level, `*` marking a measured rung: { levels: ['1', …], rungs: Map('<role> · <family>' → { [level]: effort }) },
+ * all lower case.
  */
-function recommendedTable() {
-  const lines = read(path.join(ROOT, 'references', 'model-protocol.md')).split(/\r?\n/);
-  const cells = (line) => line.split('|').slice(1, -1).map((c) => c.trim().toLowerCase());
-  for (let i = 0; i < lines.length - 2; i++) {
-    if (!/^\|\s*Role\s*\|/.test(lines[i])) continue;
-    const body = [];
-    for (let j = i + 2; j < lines.length && lines[j].startsWith('|'); j++) body.push(cells(lines[j]));
-    if (!body.length || !body.every((row) => row.length > 1 && row.slice(1).every((c) => FAMILY_EFFORT.test(c)))) continue;
-    const columns = cells(lines[i]).slice(1);
-    const rows = new Map(
-      body.map((row) => [
-        row[0],
-        Object.fromEntries(
-          columns.map((column, k) => {
-            const [, family, effort] = FAMILY_EFFORT.exec(row[k + 1] || '') || [];
-            return [column, { family, effort }];
-          })
-        ),
-      ])
-    );
-    return { columns, rows };
+function ladder() {
+  const table = protocolTable('Role · family');
+  if (!table || !table.body.length) return null;
+  const rungs = new Map(table.body.map((row) => [row[0], Object.fromEntries(table.columns.map((level, k) => [level, unstar(row[k + 1] || '')]))]));
+  return { levels: table.columns, rungs };
+}
+
+/** The family marked per role and level — header `| Role | 1 | … |`, a row may name several roles: Map(role → { [level]: family }). */
+function markedFamilies() {
+  const table = protocolTable('Role');
+  if (!table || !table.body.length) return null;
+  const marked = new Map();
+  for (const row of table.body) {
+    const byLevel = Object.fromEntries(table.columns.map((level, k) => [level, unstar(row[k + 1] || '')]));
+    row[0].split(/\s*,\s*/).forEach((role) => marked.set(role, byLevel));
   }
-  return null;
+  return { levels: table.columns, marked };
 }
 
-/** The column the agents' frontmatter repeats, as the model protocol's fallback names it: "frontmatter repeats its role's cell under *<column>*". */
-function frontmatterColumn() {
-  const m = /frontmatter repeats its role's cell under \*([^*]+)\*/.exec(read(path.join(ROOT, 'references', 'model-protocol.md')));
-  return m ? m[1].trim().toLowerCase() : null;
+/** A role's rung on a family at a level: its own row, else the row every role shares. */
+const rung = (rungs, role, family, level) => (rungs.get(`${role} · ${family}`) || rungs.get(`every role · ${family}`) || {})[level];
+
+/** The level the agents' frontmatter repeats, as the model protocol's fallback names it: "frontmatter repeats its role's mark at level <n>". */
+function frontmatterLevel() {
+  const m = /frontmatter repeats its role's mark at level (\d+)/.exec(read(MODEL_PROTOCOL));
+  return m ? m[1] : null;
 }
 
-/** The table and the frontmatter column, or the failure that stops a check that needs them. */
+/** The ladder and the marked families, or the failure that stops a check that needs them. */
 function recommendedOrFailure() {
-  const table = recommendedTable();
-  if (!table) return { failure: 'references/model-protocol.md: no Recommended choices table (| Role | <type of work> … | with "<Family>, <effort>" cells) found' };
-  return { table };
+  const steps = ladder();
+  if (!steps) return { failure: 'references/model-protocol.md: no Recommended choices ladder (| Role · family | 1 | … | with an effort per level) found' };
+  const families = markedFamilies();
+  if (!families) return { failure: 'references/model-protocol.md: no table of the family marked (| Role | 1 | … | with a family per level) found' };
+  return { steps, families };
+}
+
+/** The roles the model protocol names ("Each role — refuter, reviewer, … — runs on"), lower case. */
+function protocolRoles() {
+  const m = /Each role — ([^—]+) — runs on/.exec(read(MODEL_PROTOCOL));
+  return m ? m[1].split(/\s*,\s*/).map((role) => role.trim().toLowerCase()) : null;
+}
+
+/** The families the family question offers ("question 1 = the model family (options: Fable, Opus, … —"), lower case. */
+function protocolFamilies() {
+  const m = /question 1 = the model family \(options: ([A-Za-z, ]+?) —/.exec(read(MODEL_PROTOCOL));
+  return m ? m[1].split(/\s*,\s*/).map((family) => family.trim().toLowerCase()) : null;
 }
 
 /**
- * The family and the effort no cell may mark, as AGENTS.md invariant 6 names them ("never <Family> and never `<effort>`"), so the
- * check reads the rule from the invariant instead of copying it.
+ * Every role the model protocol names has a rung for every family the question offers, at every level — its own row or the row
+ * every role shares — and a row in the table of the family marked; both tables have the same levels.
  */
-function neverMarked() {
-  const m = /never ([A-Z][a-z]+) and never `([a-z]+)`/.exec(read(path.join(ROOT, 'AGENTS.md')));
-  return m ? { family: m[1].toLowerCase(), effort: m[2] } : null;
+function checkLadderComplete() {
+  const { steps, families, failure } = recommendedOrFailure();
+  if (failure) return [failure];
+  const roles = protocolRoles();
+  if (!roles) return ['references/model-protocol.md: no list of roles found ("Each role — <roles> — runs on")'];
+  const offered = protocolFamilies();
+  if (!offered) return ['references/model-protocol.md: no list of the families the question offers found ("(options: <families> —")'];
+  const failures = [];
+  if (steps.levels.join() !== families.levels.join()) {
+    failures.push(`references/model-protocol.md: the ladder's levels (${steps.levels.join(', ')}) differ from the family table's (${families.levels.join(', ')})`);
+  }
+  for (const role of roles) {
+    if (!families.marked.has(role)) failures.push(`references/model-protocol.md: the table of the family marked has no row for the ${role}`);
+    for (const family of offered) {
+      for (const level of steps.levels) {
+        if (!rung(steps.rungs, role, family, level)) failures.push(`references/model-protocol.md: the ladder has no rung for the ${role} on ${family} at level ${level}`);
+      }
+    }
+  }
+  return failures;
 }
 
-/** No cell of Recommended choices marks the family or the effort AGENTS.md invariant 6 says is never marked (model protocol, Recommended choices). */
-function checkNeverMarked() {
-  const { table, failure } = recommendedOrFailure();
-  if (failure) return [failure];
-  const never = neverMarked();
-  if (!never) return ['AGENTS.md: invariant 6 does not name what the model question never marks ("never <Family> and never `<effort>`")'];
+/** The README's copies of the ladder and of the table of the family marked are the model protocol's, cell for cell. */
+function checkReadmeTables() {
+  const readme = path.join(ROOT, 'README.md');
   const failures = [];
-  for (const [role, row] of table.rows) {
-    for (const [col, cell] of Object.entries(row)) {
-      if (cell.family === never.family) failures.push(`references/model-protocol.md: Recommended choices marks ${cell.family} for the ${role} (${col}); AGENTS.md invariant 6 never marks it`);
-      if (cell.effort === never.effort) failures.push(`references/model-protocol.md: Recommended choices marks effort ${cell.effort} for the ${role} (${col}); AGENTS.md invariant 6 never marks it`);
-      if (!EFFORTS.includes(cell.effort)) failures.push(`references/model-protocol.md: Recommended choices marks effort ${cell.effort} for the ${role} (${col}); the efforts are ${EFFORTS.join(', ')}`);
+  for (const [first, name] of [['Role · family', 'the ladder'], ['Role', 'the table of the family marked']]) {
+    const own = protocolTable(first);
+    if (!own) continue; // reported by the checks that read the protocol
+    const copy = protocolTable(first, readme);
+    if (!copy) {
+      failures.push(`README.md: no copy of ${name} (| ${first} | 1 | … |) found`);
+      continue;
+    }
+    const rows = (table) => [table.columns.join(' | '), ...table.body.map((row) => row.join(' | '))];
+    const [ours, theirs] = [rows(own), rows(copy)];
+    for (let k = 0; k < Math.max(ours.length, theirs.length); k++) {
+      if (ours[k] !== theirs[k]) failures.push(`README.md: ${name}, row ${k}, reads "${theirs[k] || '(missing)'}"; the model protocol's reads "${ours[k] || '(missing)'}"`);
     }
   }
   return failures;
 }
 
 /**
- * Each agent's frontmatter repeats its role's cell of Recommended choices in the column the model protocol names — it runs only
- * when a dispatch carries no model (model protocol, When `AskUserQuestion` is unavailable).
+ * The family and the effort never marked, as AGENTS.md invariant 6 names them ("<Family> is never marked as a family and `<effort>`
+ * never is"), so the check reads the rule from the invariant instead of copying it.
+ */
+function neverMarked() {
+  const m = /([A-Z][a-z]+) is never marked as a family and `([a-z]+)` never is/.exec(read(path.join(ROOT, 'AGENTS.md')));
+  return m ? { family: m[1].toLowerCase(), effort: m[2] } : null;
+}
+
+/** No marked family is the one AGENTS.md invariant 6 never marks, and no rung is the effort it never marks or one that does not exist. */
+function checkNeverMarked() {
+  const { steps, families, failure } = recommendedOrFailure();
+  if (failure) return [failure];
+  const never = neverMarked();
+  if (!never) return ['AGENTS.md: invariant 6 does not name what the model questions never mark ("<Family> is never marked as a family and `<effort>` never is")'];
+  const failures = [];
+  for (const [role, byLevel] of families.marked) {
+    for (const [level, family] of Object.entries(byLevel)) {
+      if (family === never.family) failures.push(`references/model-protocol.md: Recommended choices marks ${family} for the ${role} at level ${level}; AGENTS.md invariant 6 never marks it`);
+      if (!rung(steps.rungs, role, family, level)) failures.push(`references/model-protocol.md: Recommended choices marks ${family} for the ${role} at level ${level}, and the ladder has no rung for it`);
+    }
+  }
+  for (const [row, byLevel] of steps.rungs) {
+    for (const [level, effort] of Object.entries(byLevel)) {
+      if (effort === never.effort) failures.push(`references/model-protocol.md: the ladder's rung for ${row} at level ${level} is ${effort}; AGENTS.md invariant 6 never marks it`);
+      if (!EFFORTS.includes(effort)) failures.push(`references/model-protocol.md: the ladder's rung for ${row} at level ${level} is ${effort}; the efforts are ${EFFORTS.join(', ')}`);
+    }
+  }
+  return failures;
+}
+
+/**
+ * Each agent's frontmatter repeats its role's mark — the family marked and that family's rung — at the level the model protocol
+ * names; it runs only when a dispatch carries no model (model protocol, When `AskUserQuestion` is unavailable).
  */
 function checkAgentDefaults() {
-  const { table, failure } = recommendedOrFailure();
+  const { steps, families, failure } = recommendedOrFailure();
   if (failure) return [failure];
-  const column = frontmatterColumn();
-  if (!column) return ["references/model-protocol.md: the fallback does not name the column the agents' frontmatter repeats (\"… cell under *<column>*\")"];
-  if (!table.columns.includes(column)) return [`references/model-protocol.md: the frontmatter column "${column}" is not a column of Recommended choices (${table.columns.join(', ')})`];
+  const level = frontmatterLevel();
+  if (!level) return ["references/model-protocol.md: the fallback does not name the level the agents' frontmatter repeats (\"… mark at level <n>\")"];
+  if (!steps.levels.includes(level) || !families.levels.includes(level)) return [`references/model-protocol.md: the frontmatter level ${level} is not a level of Recommended choices (${steps.levels.join(', ')})`];
   const failures = [];
   for (const role of ROLES) {
     const frontmatter = agentFrontmatter(role);
     if (!frontmatter) continue; // reported by checkAgents
-    const cell = (table.rows.get(role) || {})[column];
-    if (!cell) {
-      failures.push(`references/model-protocol.md: Recommended choices has no row for the ${role}`);
+    const family = (families.marked.get(role) || {})[level];
+    const effort = family && rung(steps.rungs, role, family, level);
+    if (!family || !effort) {
+      failures.push(`references/model-protocol.md: Recommended choices has no mark for the ${role} at level ${level}`);
       continue;
     }
     const model = frontmatterField(frontmatter, 'model');
-    const effort = frontmatterField(frontmatter, 'effort');
-    if (model !== cell.family || effort !== cell.effort) {
-      failures.push(`agents: uroboros-${role}.md is ${model}/${effort}; its Recommended choices cell under ${column} is ${cell.family}/${cell.effort}`);
+    const given = frontmatterField(frontmatter, 'effort');
+    if (model !== family || given !== effort) {
+      failures.push(`agents: uroboros-${role}.md is ${model}/${given}; its mark at level ${level} is ${family}/${effort}`);
     }
   }
   return failures;
@@ -309,8 +389,10 @@ function checkFlags() {
 const CHECKS = [
   ['cited paths exist', checkCitedPaths],
   ['one thin agent per role', checkAgents],
-  ['agent frontmatter matches its Recommended choices cell', checkAgentDefaults],
-  ['no Recommended choices cell marks what invariant 6 never marks', checkNeverMarked],
+  ['agent frontmatter matches its mark in Recommended choices', checkAgentDefaults],
+  ['Recommended choices marks nothing invariant 6 never marks', checkNeverMarked],
+  ['the ladder has a rung for every role, family and level', checkLadderComplete],
+  ["the README's ladder and family table match the model protocol", checkReadmeTables],
   ['report values match the templates', checkReportValues],
   ['one cite rule in the four role contracts', checkCiteRule],
   ['JSON parses', checkJson],

@@ -1,8 +1,8 @@
-# Plan protocol — the technical plan of a large run
+# Plan protocol — the technical plan of a large or very large run
 
-Read on a large run, when `goal.md` is CLEAN-with-evidence, before any implementer is dispatched.
+Read on a large or very large run, when `goal.md` is CLEAN-with-evidence, before any implementer is dispatched.
 
-A large run settles its technical design before code, while a wrong choice is still cheap to change. You write `.uroboros/<slug>/plan.md`; the reviewer judges it (`PHASE: plan`, loop protocol); no implementer is dispatched before it is CLEAN-with-evidence. Small and medium runs have no plan: there the implementer follows the criteria and the codebase's conventions, and reports `BLOCKED` on a choice that is not its to make.
+A large or very large run settles its technical design before code, while a wrong choice is still cheap to change. You write `.uroboros/<slug>/plan.md`; the reviewer judges it (`PHASE: plan`, loop protocol); no implementer is dispatched before it is CLEAN-with-evidence. Small and medium runs have no plan: there the implementer follows the criteria and the codebase's conventions, and reports `BLOCKED` on a choice that is not its to make.
 
 ## Before writing
 
@@ -30,6 +30,6 @@ Dispatch the reviewer with `PHASE: plan` and go through steps B to E of the loop
 ## Once the plan is CLEAN
 
 - `plan.md` is a judging source: it changes only through you — a fold, verified by the next review — never through the implementer (implement protocol, step A, item 2).
-- The implementer receives `PLAN_FILE` and works group by group in the plan's order; under `--parallel=N` the groups are the waves' units (implement protocol, Waves).
+- The implementer receives `PLAN_FILE` and works group by group in the plan's order — on a very large run, one dispatch per group (implement protocol, Group by group); under `--parallel=N` the groups are the waves' units (implement protocol, Waves).
 - The verifier starts the product with *How to run it* until a verification records its own `VERIFY COMMANDS` (verify protocol, V1).
 - When the build shows the plan wrong — a `BLOCKED` item, a deviation the implementer reports — fold the plan first, then re-dispatch.

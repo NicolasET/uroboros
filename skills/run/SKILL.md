@@ -1,5 +1,5 @@
 ---
-description: Runs a Uroboros loop. It takes one raw idea to working code, with an independent reviewer on every artifact, a question to the user for every undecided point, and a verifier that uses the built product. The size of the idea (small, medium or large) sets how much of the loop runs, and no other tool is required. Use only when the user asks for a Uroboros run or types `/uroboros:run`, or when the session's first message is `/uroboros:run --part=...`. Never invoke it because a task merely looks like it would fit.
+description: Runs a Uroboros loop. It takes one raw idea to working code, with an independent reviewer on every artifact, a question to the user for every undecided point, and a verifier that uses the built product. The size of the idea (small, medium, large or very large) sets how much of the loop runs, and no other tool is required. Use only when the user asks for a Uroboros run or types `/uroboros:run`, or when the session's first message is `/uroboros:run --part=...`. Never invoke it because a task merely looks like it would fit.
 argument-hint: "[--auto | --only-business] [--reviewer=<model>:<effort>] [--implementer=<model>:<effort>] [--refuter=<model>:<effort>] [--verifier=<model>:<effort>] [--rounds=N] [--parallel=N] [--goal] <idea in any language, or empty to resume>"
 ---
 
@@ -51,7 +51,7 @@ Leading `--` tokens in `$ARGUMENTS` are flags; everything after them is the idea
 | `--only-business` | Ask **only product/business questions**; a purely technical one goes to the assumption mechanism (question protocol, Business or technical). |
 | `--reviewer=`, `--implementer=`, `--refuter=`, `--verifier=` `<model>:<effort>` | That role's model/effort for the whole run. Skips its question; record the choice as user-given. |
 | `--rounds=N` | Max review rounds per phase (defaults and `--auto` behavior: step D). It also caps the Stop hook's automatic relaunches. |
-| `--parallel=N` | The first build round runs in waves of at most N implementers at a time (implement protocol, Waves); without it, or with `--parallel=1`, one implementer does all the work. |
+| `--parallel=N` | The first build round runs in waves of at most N implementers at a time (implement protocol, Waves); without it, or with `--parallel=1`, one implementer does all the work — on a very large run, one per group in turn. |
 | `--goal` | Accepted and ignored: every run is what `--goal` selected before 1.0.0. Say so in one line when it is passed. |
 
 `--part=<path>` is passed by the plugin to a part's session (parts protocol, P4), never typed. `--auto` subsumes `--only-business`; if both are given, `--auto` wins.
@@ -65,7 +65,7 @@ Leading `--` tokens in `$ARGUMENTS` are flags; everything after them is the idea
 1. Parse the flags and read the question protocol: nothing is asked before it is read.
 2. Find what the run already recorded, by the cases below, and restore it. A fresh run has nothing recorded: create `.uroboros/intake.md` now, holding its `SESSION:` line — the question hook guards only a session that line or the marker names.
 3. Read the model protocol and apply your own model guide. Each role's model choice is asked when that role is first used — under `--auto`, all at once (model protocol, First use).
-4. Read the plugin version, the project notes and the glossary, and list the earlier features (intake protocol, Project records; question protocol, Earlier features).
+4. Read the plugin version, the project notes, the glossary and the model record, and list the earlier features (intake protocol, Project records; question protocol, Earlier features).
 
 The cases, from the input after stripping flags:
 
@@ -76,18 +76,18 @@ The cases, from the input after stripping flags:
 
 ## The run, by size
 
-Intake classifies the idea as *small*, *medium* or *large* (intake protocol, step 2). The size sets which stages run:
+Intake classifies the idea as *small*, *medium*, *large* or *very large* (intake protocol, step 2). The size sets which stages run:
 
-| Stage | Protocol | small | medium | large |
-|---|---|---|---|---|
-| Intake: the idea → `goal.md` | intake | the tree holds only what the idea and the code leave open | every branch | every branch |
-| Branch, state file, marker | intake, last section | yes | yes | yes |
-| Review of `goal.md` before any code | loop | no — judged with the code | yes | yes |
-| `plan.md` and its review | plan | no | no | yes |
-| Build rounds: implementer → gate → reviewer → fold | implement, loop | yes | yes | yes |
-| Verification: the product, used | verify | yes | yes | yes |
-| Final report | loop-report | yes | yes | yes |
-| Round cap per phase (step D) | loop | 2 | 3 | 3 |
+| Stage | Protocol | small | medium | large | very large |
+|---|---|---|---|---|---|
+| Intake: the idea → `goal.md` | intake | the tree holds only what the idea and the code leave open | every branch | every branch | every branch |
+| Branch, state file, marker | intake, last section | yes | yes | yes | yes |
+| Review of `goal.md` before any code | loop | no — judged with the code | yes | yes | yes |
+| `plan.md` and its review | plan | no | no | yes | yes |
+| Build rounds: implementer → gate → reviewer → fold | implement, loop | yes | yes | yes | yes, the first group by group |
+| Verification: the product, used | verify | yes | yes | yes | yes |
+| Final report | loop-report | yes | yes | yes | yes |
+| Round cap per phase (step D) | loop | 2 | 3 | 3 | 3 |
 
 ## Failure handling
 
@@ -108,7 +108,7 @@ Each is under the plugin root, in `references/`. Read it in full when its moment
 | `intake-protocol.md` | at every start (Project records); in full on a fresh run and on a resume during intake |
 | `resume-protocol.md` | when a start finds no new idea: an empty input or one that says to resume, a relaunch by the Stop hook, a compaction |
 | `loop-protocol.md` | when `goal.md` is written, before the first review |
-| `plan-protocol.md` | on a large run, when `goal.md` is CLEAN |
+| `plan-protocol.md` | on a large or very large run, when `goal.md` is CLEAN |
 | `implement-protocol.md` | before the first implementer dispatch; for a change asked after the run closes |
 | `verify-protocol.md` | when a build round reaches CLEAN with a green gate |
 | `parts-protocol.md` | when intake splits the idea, on `--part=`, when the state holds `PARTS` |
