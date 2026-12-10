@@ -7,10 +7,11 @@
 // SESSION line before the marker exists — and tells the orchestrator to ask it
 // again without the mark. The questions it lets through are the model and
 // effort questions (model protocol, Recommended choices), known by their options:
-// the family question marks one option, never Haiku; the effort question one per
-// family, never max; the question that raises a role's choice (labels
-// "<Family> · <effort>") one, never a pair at max. An effort mark worded otherwise
-// than the protocol's form is refused with that form, so the right mark is kept.
+// the family question (the four families) marks one option, never Haiku; the
+// effort question (four efforts) marks one, never max, with the word alone and in
+// a call that asks no family, since its mark goes by the family already chosen;
+// the question that raises a role's choice (labels "<Family> · <effort>") marks
+// one, never a pair at max.
 // It emits nothing on ANY doubt: unreadable input, no run, another session's run.
 
 'use strict';
@@ -20,10 +21,8 @@ const path = require('path');
 const { readMarker } = require('./run-marker');
 
 // A mark is a parenthesized or bracketed word meaning "recommended", "suggested",
-// "preferred" or "default" in the languages the plugin's users write in, optionally
-// followed by one word and the model families it is recommended with:
-// "(recommended with Opus and Fable)". Only the mark form is matched, so a product
-// that has "recommendations" can still be asked about.
+// "preferred" or "default" in the languages the plugin's users write in. Only the
+// mark form is matched, so a product that has "recommendations" can still be asked about.
 const WORDS =
   'recommended|recommend|suggested|preferred|default|' +
   'recomendad[ao]s?|recomendable|sugerid[ao]s?|preferid[ao]s?|por defecto|predeterminad[ao]|' +
@@ -31,11 +30,9 @@ const WORDS =
   'empfohlen|voreingestellt|' +
   'consigliat[ao]|predefinit[ao]|' +
   'recomendad[ao]|padr[ãa]o';
+const MARK = new RegExp(`[(\\[]\\s*(?:${WORDS})\\s*[)\\]]`, 'i');
 const FAMILIES = ['fable', 'opus', 'sonnet', 'haiku'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const FAMILY = `(?:${FAMILIES.join('|')})`;
-const WITH_FAMILIES = `(?:\\s+[^\\s()\\[\\]]+\\s+${FAMILY}(?:(?:\\s*,\\s*|\\s+)(?:[^\\s,()\\[\\]]+\\s+)?${FAMILY})*)?`;
-const MARK = new RegExp(`[(\\[]\\s*(?:${WORDS})${WITH_FAMILIES}\\s*[)\\]]`, 'i');
 
 // The raise question's options: "<Family> · <effort>".
 const PAIRS = FAMILIES.flatMap((family) => EFFORTS.map((effort) => `${family} · ${effort}`));
@@ -63,38 +60,45 @@ function ownsRun(cwd, sessionId) {
 const NEVER_FAMILY = 'haiku';
 const NEVER_EFFORT = 'max';
 
-// A parenthesized or bracketed text that starts with a word for "recommended" and goes on — read only to tell an effort
-// question whose mark is worded otherwise than MARK reads ("(recomendado si eliges Opus o Fable)") from an ordinary question.
+// How many options the family question and the effort question hold (model protocol): a question with fewer is not taken for one.
+const MODEL_OPTIONS = 4;
+
+// A parenthesized or bracketed text that starts with a word for "recommended" and goes on — read only on an effort question,
+// to refuse a mark that says more than the word ("(recommended with Sonnet and Haiku)", "(recomendado si eliges Fable)").
 const LOOSE_MARK = new RegExp(`[(\\[]\\s*(?:${WORDS})(?:\\s[^()\\[\\]]*)?[)\\]]`, 'i');
 
 const REASON_ONLY_MODEL =
-  'A Uroboros run marks options only in the model and effort questions — one family, one effort per family, ' +
-  "one option of the question that raises a role's choice — " +
+  "A Uroboros run marks options only in the model and effort questions — one family, one effort, one option of the question that raises a role's choice — " +
   '(Question protocol, "No option is recommended"), ' +
-  "even though AskUserQuestion's own description asks for it. Remove the mark and ask the same question again.";
+  "even though AskUserQuestion's own description asks for it. The hook knows those questions by their options: the four " +
+  'families, or four efforts, each label the bare name. On any other question, remove the mark and ask it again.';
 const REASON_NEVER =
   'A Uroboros run never marks Haiku as a family, nor max as an effort or in a pair (model protocol, Recommended choices). ' +
   'Remove that mark and ask the same question again.';
 const REASON_FORM =
-  'The hook cannot read this mark. Write it as the model protocol says (Recommended choices, The mark\'s form): in ' +
-  'parentheses, the word for "recommended", one linking word, then the families, with one linking word before the last — ' +
-  '"medium (recommended with Opus and Fable)", "medium (recomendado con Opus y Fable)". Then ask the same questions again.';
+  'An effort mark is the word for "recommended" alone, in parentheses — "medium (recommended)", "medium (recomendado)" — and ' +
+  "names no family: the effort question marks only the rung of the family the user already chose for that role (model protocol, " +
+  'Recommended choices). Mark that one effort with the word alone and ask the same question again.';
+const REASON_ONE_EFFORT =
+  'The effort question marks one effort: the rung of the family the user already chose for that role, at the run\'s level ' +
+  '(model protocol, Recommended choices). Keep only that mark and ask the same question again.';
+const REASON_FAMILY_FIRST =
+  "An effort mark goes by the family the user chose, so a role's effort question is never in the call that asks a family " +
+  '(model protocol): ask the family question alone, then the effort question, marked by the family answered.';
 
 const marked = (option) => [option.label, option.description].some((text) => typeof text === 'string' && MARK.test(text));
+
+/** An effort option that carries a mark, in the form the protocol gives or any other that starts with its word. */
+const looselyMarked = (option) => marked(option) || (typeof option.label === 'string' && LOOSE_MARK.test(option.label));
 
 /** An option's label without the mark `mark` takes off, in lower case, with " · " spaced alike. */
 const bareLabel = (option, mark = MARK) => option.label.replace(mark, '').trim().toLowerCase().replace(/\s*·\s*/g, ' · ');
 
-/** Whether every option of the question is one of `names`, once `mark` is taken off its label. */
-function optionsAre(question, names, mark = MARK) {
+/** Whether every option of the question is one of `names`, once `mark` is taken off its label — and, with `count`, the question holds that many, all different. */
+function optionsAre(question, names, { mark = MARK, count = 0 } = {}) {
   const options = question && Array.isArray(question.options) ? question.options : [];
-  return options.length > 0 && options.every((o) => o && typeof o.label === 'string' && names.includes(bareLabel(o, mark)));
-}
-
-/** The families a marked option's mark names, in order, a repeat kept ("(recommended with Opus and Fable)" → opus, fable). */
-function markFamilies(option) {
-  const mark = typeof option.label === 'string' ? MARK.exec(option.label) : null;
-  return mark ? (mark[0].toLowerCase().match(new RegExp(FAMILY, 'g')) || []) : [];
+  if (!options.length || !options.every((o) => o && typeof o.label === 'string' && names.includes(bareLabel(o, mark)))) return false;
+  return !count || (options.length === count && new Set(options.map((o) => bareLabel(o, mark))).size === count);
 }
 
 /** A marked option, and why its mark is not allowed. */
@@ -107,19 +111,17 @@ function familyRule(marks) {
   return never.length ? never : marks.slice(1).map((o) => refused(o, REASON_ONLY_MODEL));
 }
 
-/** The effort question: one effort per family — no family named twice, in one mark or across two — and never the effort never marked. */
-function effortRule(marks) {
-  const never = marks.filter((o) => bareLabel(o) === NEVER_EFFORT).map((o) => refused(o, REASON_NEVER));
+/**
+ * The effort question: one mark, the word alone, never on the effort never marked — and none when the call also asks a family
+ * (`besideFamily`), since the mark goes by the family already chosen.
+ */
+function effortRule(marks, besideFamily) {
+  const never = marks.filter((o) => bareLabel(o, LOOSE_MARK) === NEVER_EFFORT).map((o) => refused(o, REASON_NEVER));
   if (never.length) return never;
-  const seen = new Set();
-  return marks
-    .filter((option) => {
-      const families = markFamilies(option);
-      const repeats = (marks.length > 1 && !families.length) || families.some((family, k) => seen.has(family) || families.indexOf(family) !== k);
-      families.forEach((family) => seen.add(family));
-      return repeats;
-    })
-    .map((o) => refused(o, REASON_ONLY_MODEL));
+  const worded = marks.filter((o) => typeof o.label !== 'string' || !MARK.test(o.label)).map((o) => refused(o, REASON_FORM));
+  if (worded.length) return worded;
+  if (besideFamily) return marks.map((o) => refused(o, REASON_FAMILY_FIRST));
+  return marks.slice(1).map((o) => refused(o, REASON_ONE_EFFORT));
 }
 
 /** The raise question: one mark, never on a pair at the effort never marked (a pair on Haiku may carry it). */
@@ -129,45 +131,29 @@ function pairRule(marks) {
 }
 
 /**
- * The questions of the call that may carry marks, each with its rule: the family question and the effort question when the
- * call holds both, and the question that raises a role's choice.
+ * The questions of the call that may carry marks, each with what it counts as a mark and its rule: the family questions, the
+ * effort questions and the question that raises a role's choice.
  */
 function modelQuestions(questions) {
-  const rules = new Map();
-  const families = questions.filter((q) => optionsAre(q, FAMILIES));
-  const efforts = questions.filter((q) => optionsAre(q, EFFORTS));
-  if (families.length && efforts.length) {
-    families.forEach((q) => rules.set(q, familyRule));
-    efforts.forEach((q) => rules.set(q, effortRule));
-  }
-  questions.filter((q) => optionsAre(q, PAIRS)).forEach((q) => rules.set(q, pairRule));
-  return rules;
-}
-
-/**
- * Beside a family question, an effort question whose mark is worded otherwise than MARK reads: its options are efforts once
- * LOOSE_MARK is taken off, and one carries a mark MARK does not read. Its first such option; null when there is none.
- */
-function misworded(questions) {
-  if (!questions.some((q) => optionsAre(q, FAMILIES, LOOSE_MARK))) return null;
-  for (const q of questions.filter((q) => optionsAre(q, EFFORTS, LOOSE_MARK))) {
-    const option = q.options.find((o) => LOOSE_MARK.test(o.label) && !MARK.test(o.label));
-    if (option) return refused(option, REASON_FORM);
-  }
-  return null;
+  const kinds = new Map();
+  const families = questions.filter((q) => optionsAre(q, FAMILIES, { count: MODEL_OPTIONS }));
+  families.forEach((q) => kinds.set(q, { isMarked: marked, rule: familyRule }));
+  questions
+    .filter((q) => optionsAre(q, EFFORTS, { mark: LOOSE_MARK, count: MODEL_OPTIONS }))
+    .forEach((q) => kinds.set(q, { isMarked: looselyMarked, rule: (marks) => effortRule(marks, families.length > 0) }));
+  questions.filter((q) => optionsAre(q, PAIRS)).forEach((q) => kinds.set(q, { isMarked: marked, rule: pairRule }));
+  return kinds;
 }
 
 /** The first option marked where no mark is allowed, with why; null when there is none. */
 function markedOption(questions) {
   if (!Array.isArray(questions)) return null;
   const valid = questions.filter((q) => q && Array.isArray(q.options));
-  const form = misworded(valid);
-  if (form) return form;
-  const rules = modelQuestions(valid);
+  const kinds = modelQuestions(valid);
   for (const q of valid) {
-    const marks = q.options.filter((o) => o && marked(o));
     // A model question carries the marks its rule allows; any other question marks none.
-    const excess = rules.has(q) ? rules.get(q)(marks) : marks.map((o) => refused(o, REASON_ONLY_MODEL));
+    const kind = kinds.get(q) || { isMarked: marked, rule: (marks) => marks.map((o) => refused(o, REASON_ONLY_MODEL)) };
+    const excess = kind.rule(q.options.filter((o) => o && kind.isMarked(o)));
     if (excess.length) return excess[0];
   }
   return null;
