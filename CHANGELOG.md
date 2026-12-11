@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0 — 2026-12-10
+
+Three Sonnet marks go up, on published results. Every stored result of the testbed's reviewer and implementer evals lost nothing, Sonnet at low included, so those evals could not tell `low` from a higher effort; a public study of reviewers and Anthropic's model guide can. The maintainer chose to raise the marks now, without a new measurement.
+
+- **The reviewer's Sonnet rung is `medium` at level 3 and `high` at level 4, and the implementer's is `medium` at level 3.** All three were `low`. The rungs derived from them follow the ladder's rule: the reviewer's Sonnet rung at level 5 is `xhigh`, where it was `medium`, and levels 1 and 2 stay `low`. No other row changes.
+- **The reviewer's mark at level 5 is Opus.** Its Sonnet rung there is past `high`, and the rule for levels 1, 2 and 5 then marks Opus, at `high`. The table of the family marked now has one row per role.
+- **The three rungs carry no `*`.** No measurement chose them. The testbed ran the reviewer on Sonnet at medium at level 3 (24/24, clean copies clean, $14.42 against $14.20 at low); Sonnet at high as the reviewer on the migration and Sonnet at medium as the implementer on the orders feature have no stored result. The model protocol's *How a mark is chosen* names the exception; the README (*Where a mark is set above the measurement*) says what it rests on and what its sources do not show.
+- **The reviewer agent's frontmatter is Sonnet at `high`,** its mark at level 4. It runs only when a dispatch carries no model; the refuter, dispatched on the same agent, still gets its own mark on the dispatch.
+- **No testbed run. Not exercised live:** a run whose effort question marks one of the new rungs, and a headless run that falls back to one. `scripts/check-coherence.js` passes.
+
 ## 1.6.0 — 2026-12-10
 
 The effort question marks one effort, for the family already chosen. 1.5.0 asked a role's family and effort in the same dialog, so the effort question was written before the family was answered and marked one effort per family — `low (recommended with Sonnet and Haiku)` showed even to a user who had just picked Fable. The maintainer rejected it: the effort mark must say only "recommended", and go by the task and the model chosen before it.

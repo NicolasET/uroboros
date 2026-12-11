@@ -150,17 +150,17 @@ A snapshot turns every non-ignored file, untracked ones included, into a git obj
 
 Each role asks two questions, one after the other. The family question marks one family. Once you answer it, the effort question marks one effort — the one that goes with the family you picked, at the run's level — as `medium (recommended)`. The mark names no family: it goes by the one you picked. The options say nothing about why: this section is the one place that does. The rules are written once in `references/model-protocol.md` (Recommended choices).
 
-**The ladder.** Each role has, per family, an effort for each level (the size, 1 to 4, plus 1 for hard work). A `*` marks a rung measured in [uroboros-testbed](https://github.com/NicolasET/uroboros-testbed/tree/main/results/1.3.0) on uroboros 1.3.0. A measured task sits at the level the plugin's own intake records for it when a full run of it exists, otherwise at the level its eval's state file records, and the two features count as feature work, as 1.4.0 treated them. The pause-listing feature was recorded as large in all four pipeline runs of uroboros 1.3.0 and 1.4.0, though the state file of the role evals that use it says medium; the orders feature and the migration have only their state files (large; large and hard). So every role was measured at level 3 — the refuter, the reviewer and the verifier on the pause-listing feature, the implementer on the orders feature — and at level 4 on the migration.
+**The ladder.** Each role has, per family, an effort for each level (the size, 1 to 4, plus 1 for hard work). A `*` marks a rung measured in [uroboros-testbed](https://github.com/NicolasET/uroboros-testbed/tree/main/results/1.3.0) on uroboros 1.3.0. A measured task sits at the level the plugin's own intake records for it when a full run of it exists, otherwise at the level its eval's state file records, and the two features count as feature work, as 1.4.0 treated them. The pause-listing feature was recorded as large in all four pipeline runs of uroboros 1.3.0 and 1.4.0, though the state file of the role evals that use it says medium; the orders feature and the migration have only their state files (large; large and hard). So every role was measured at level 3 — the refuter, the reviewer and the verifier on the pause-listing feature, the implementer on the orders feature — and at level 4 on the migration. Three Sonnet rungs at those levels carry no `*`: the reviewer's at levels 3 and 4 and the implementer's at level 3 are set above what the testbed measured (*Where a mark is set above the measurement*, below).
 
 | Role · family | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
 | Refuter · Sonnet | low | low | low* | low* | medium |
 | Refuter · Opus | low | medium | medium | medium* | high |
 | Refuter · Haiku | low | low | low* | low* | medium |
-| Reviewer · Sonnet | low | low | low* | low* | medium |
+| Reviewer · Sonnet | low | low | medium | high | xhigh |
 | Reviewer · Opus | low | medium | medium | medium* | high |
 | Reviewer · Haiku | low | low | low* | high* | xhigh |
-| Implementer · Sonnet | low | low | low* | high* | xhigh |
+| Implementer · Sonnet | low | low | medium | high* | xhigh |
 | Implementer · Opus | low | medium | medium* | medium* | high |
 | Implementer · Haiku | low | low | low* | low* | medium |
 | Verifier · Sonnet | low | low | low* | xhigh* | xhigh |
@@ -174,10 +174,12 @@ The rungs nobody measured follow one rule. An Opus rung at level 2 or 3 that not
 
 | Role | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Refuter, Reviewer | Sonnet | Sonnet | Sonnet* | Sonnet* | Sonnet |
-| Implementer, Verifier | Sonnet | Sonnet | Sonnet* | Opus* | Opus |
+| Refuter | Sonnet | Sonnet | Sonnet* | Sonnet* | Sonnet |
+| Reviewer | Sonnet | Sonnet | Sonnet | Sonnet | Opus |
+| Implementer | Sonnet | Sonnet | Sonnet | Opus* | Opus |
+| Verifier | Sonnet | Sonnet | Sonnet* | Opus* | Opus |
 
-At levels 3 and 4, where every role was measured, a family's rung is its lowest effort that lost nothing, unless a higher one cost less; the family marked is the cheaper of Sonnet and Opus, and when the two are less than 10% apart the one the guide recommends for that work wins. Where Opus had no measurement on the same test (the "—" below), there is nothing to compare Sonnet with, and Sonnet is marked. Three level-4 marks rest on the guide: the refuter (Sonnet at low and Opus at medium both lost nothing, $13.00 and $13.96; the guide names Sonnet for repeated review), the implementer (Opus at medium and Sonnet at high both passed, within 3%; the guide names Opus for a migration, and Fable, not measured, for a major one) and the verifier (Sonnet at high missed one planted defect and at xhigh lost nothing, at about Opus's cost and twice the time; the guide says that past high the next model up at a lower effort comes first). At levels 1, 2 and 5 the mark is Sonnet while its rung is `high` or lower, and Opus past `high`, by that same advice.
+At levels 3 and 4, where every role was measured, a family's rung is its lowest effort that lost nothing, unless a higher one cost less — three Sonnet rungs are set above that (*Where a mark is set above the measurement*, below); the family marked is the cheaper of Sonnet and Opus, and when the two are less than 10% apart the one the guide recommends for that work wins. Where Opus had no measurement on the same test (the "—" below), there is nothing to compare Sonnet with, and Sonnet is marked. Three level-4 marks rest on the guide: the refuter (Sonnet at low and Opus at medium both lost nothing, $13.00 and $13.96; the guide names Sonnet for repeated review), the implementer (Opus at medium and Sonnet at high both passed, within 3%; the guide names Opus for a migration, and Fable, not measured, for a major one) and the verifier (Sonnet at high missed one planted defect and at xhigh lost nothing, at about Opus's cost and twice the time; the guide says that past high the next model up at a lower effort comes first). At levels 1, 2 and 5 the mark is Sonnet while its rung is `high` or lower, and Opus past `high`, by that same advice — so the reviewer's mark at level 5, where its Sonnet rung is `xhigh`, is Opus.
 
 Haiku is never marked as a family: it passed every row at some effort, and cost least in several, but the guide keeps code edits and judgment calls on the main model and names Haiku for classification, extraction and subagents that search, read logs or summarize. When you choose it, its effort is still marked.
 
@@ -186,13 +188,15 @@ Haiku is never marked as a family: it passed every row at some effort, and cost 
 | Role · level | Sonnet | Opus | Haiku (never marked as a family) |
 |---|---|---|---|
 | Refuter · 3 | low: nothing lost, $17.57 | — | low: nothing lost, $16.40 |
-| Reviewer · 3 | low: 24/24, clean copies clean, $14.20 | — | low: 24/24, clean copies clean, $9.90 |
+| Reviewer · 3 | low: 24/24, clean copies clean, $14.20; medium: 24/24, clean copies clean, $14.42 | — | low: 24/24, clean copies clean, $9.90 |
 | Implementer · 3 | low: 14/14 in 6 runs, $17.64 | medium: 14/14, $20.37 | low: 14/14, $18.98 |
 | Verifier · 3 | low: 15/15, $5.49 | — | low missed 2 of 15; medium: 15/15, $5.13 |
 | Refuter · 4 | low: nothing lost, $13.00 | medium: nothing lost, $13.96 | low: nothing lost, $11.52 |
 | Reviewer · 4 | low: 15/15, clean copy clean, $9.38 | medium: 15/15, $13.96 | high: 15/15, $8.19 — on the clean copy it raised two points the scenario leaves undecided |
 | Implementer · 4 | low: not run; medium: measured only on an earlier version of the eval; high: 14/14 in 3 runs, $15.26; xhigh: $18.28 | medium: $15.67; low: $21.36 | low: 14/14, $19.50 |
 | Verifier · 4 | low: not run; medium: measured only on an earlier version of the eval; high missed 1 of 15; xhigh: 15/15, $17.18, 143 min | medium: 15/15, $16.72, 75 min | medium and high missed 1 of 15; xhigh: 15/15, $14.00, 312 min |
+
+**Where a mark is set above the measurement.** Every stored result of the reviewer and implementer evals caught every planted defect and passed every hidden test, Sonnet at low included, so those evals cannot tell `low` from a higher effort. Published results can. A [preprint](https://arxiv.org/abs/2611.33639v2) had reviewers in Claude Code read the repository and run commands on 90 agent-written Django patches, 51 of them wrong: Sonnet 5.5 passed 34 of the wrong ones at low, 30 at medium and 25 at high, at $0.023, $0.027 and $0.047 a review, against 23 and $0.095 for Opus 5.5 at medium. [Anthropic's model guide](https://claude.dev/blog/which-claude-model-should-you-build-with/) starts Sonnet at `medium` for agent tasks run repeatedly, review among them, and at `medium`, then `high` for harder tasks, for well-scoped coding. So three Sonnet rungs sit above the lowest effort that lost nothing in the testbed: the reviewer's is `medium` at level 3 and `high` at level 4, and the implementer's is `medium` at level 3; the rungs derived from them follow (the reviewer's is `xhigh` at level 5). Sonnet stays the family marked at those three rungs. Of the three, the testbed ran only the reviewer at medium on level 3, which lost nothing; none is marked as measured, since no measurement chose it. The preprint is not peer reviewed, its authors work at a company that builds an agent framework, only its Opus part was preregistered, and its reviewer is not the plugin's.
 
 **What they do not say.** Each measured level is one feature, and Opus at medium caught everything planted in each, so the evals show where a cheaper setting lost nothing — not what a harder feature needs. Levels 1, 2 and 5, the four hard-work signals other than a migration, and Fable were not measured. Once a family has a release newer than the one its row rests on — Sonnet 5.5, Opus 5.5 and Haiku 5.5 from the testbed, Fable 5.2 from the guide — its efforts carry no mark until it is measured again, and a newer Sonnet or Opus also leaves the family question unmarked. The choice stays yours.
 
