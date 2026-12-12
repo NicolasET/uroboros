@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.2 — 2026-12-12
+
+The model protocol no longer says how its tables were derived; the README says it. The orchestrator reads the model protocol at every start, and both tables of *Recommended choices* are complete for the five levels, so a run reads a mark and never derives one.
+
+- **Three rules leave `references/model-protocol.md`:** *A rung nobody measured*, *The family marked* and *How a mark is chosen*. The README's *Which model the question marks* already said each of them, with the measurements they rest on, and is now the one place that does. The legend of `*` keeps what a run needs and points there.
+- **No mark, rung or table changes,** and nothing the plugin does, asks or decides. The file is 1,827 bytes shorter, about 630 tokens by the proportion of `SKILL.md`, and every request after a run's start sends that much less.
+- **`CONTRIBUTING.md` and the README follow.** Rule 6 cites the README for both rules, and the README says that what a run marks is written in the model protocol and how the tables were derived is written there.
+- **`SKILL.md` is unchanged.** The maintainer counted it at 4,985 tokens on 1.7.1, the count that release left owed.
+- **No testbed run. Not exercised live:** a run on this version. By estimate the effect is under half a percent of a small run's cost, which one run's cost would not show; the table of its requests would, as a smaller rise after the model protocol is read. `scripts/check-coherence.js` passes.
+
 ## 1.7.1 — 2026-12-12
 
 The orchestrator sends in one message the calls that do not wait on each other. Every request sends the whole context again, and in a small run of 1.7.0 by the maintainer the orchestrator made 26 requests that sent 1,926K tokens of context in total. Five of them carried a single call that waited on no other — a `git status`, a listing of the plugin's references, the write of the private record, the removal of the intake draft and the read of the loop report — and sent 328K of those tokens.
