@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1 — 2026-12-12
+
+The orchestrator sends in one message the calls that do not wait on each other. Every request sends the whole context again, and in a small run of 1.7.0 by the maintainer the orchestrator made 26 requests that sent 1,926K tokens of context in total. Five of them carried a single call that waited on no other — a `git status`, a listing of the plugin's references, the write of the private record, the removal of the intake draft and the read of the loop report — and sent 328K of those tokens.
+
+- **A new rule in `SKILL.md`, *Your context*.** Reads, writes and commands that do not wait on each other go in one message: a stage's protocols are read together and a step's files are written together. A subagent's dispatch is not among them, so hard rule 7 stands as it was. No stage, question, artifact or report changes.
+- **`SKILL.md` was not counted with the models' tokenizer.** It was 4,917 tokens at 1.3.0 and has grown by about 200 characters since, which by proportion puts it near 4,990 before this rule and near 5,050 with it. Claude Code keeps only a skill's first 5,000 tokens after a compaction, so the count is owed before this is released.
+- **No testbed run. Not exercised live:** a run on this version, so no table of its requests shows the lone calls gone. The small scenario took 23 requests on 1.3.0 and 28 on 1.4.0, as far apart as the five lone calls, so one run's cost would not show the effect; the table of its requests would. `scripts/check-coherence.js` passes.
+
 ## 1.7.0 — 2026-12-10
 
 Three Sonnet marks go up, on published results. Every stored result of the testbed's reviewer and implementer evals lost nothing, Sonnet at low included, so those evals could not tell `low` from a higher effort; a public study of reviewers and Anthropic's model guide can. The maintainer chose to raise the marks now, without a new measurement.

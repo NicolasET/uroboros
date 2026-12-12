@@ -34,6 +34,7 @@ What you read and run stays in your context and is sent again with every request
 - **A protocol is read with Read, once per stage** (Reference files), and again only after a compaction or in a new session. A relaunch by the Stop hook keeps what you already read.
 - **Project files are read with Read or Grep**, only the lines you need — never a whole file through `cat`.
 - **A long command** — the project's checks, a snapshot, an install — keeps its exit code and its last lines. When the failure is not there, run it again filtered to the failing part. Its output never goes to a log file in the project: it would join the run's diff. The gate still runs in full and its result is recorded (hard rule 5).
+- **Reads, writes and commands that do not wait on each other go in one message** — a stage's protocols read together, a step's files written together. A call made alone costs a request of its own.
 
 ## Private record — what the user typed
 
