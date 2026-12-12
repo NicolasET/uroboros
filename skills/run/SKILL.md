@@ -73,7 +73,7 @@ The cases, from the input after stripping flags:
 - **`--part=` among the flags** → read the parts protocol and follow P4.
 - **A new idea** → a fresh run: read the intake protocol and start it. Do not resume an earlier feature just because its state file exists.
 - **Empty, or it says to resume or continue** → read the resume protocol and follow it: it finds what was interrupted and the point to go on from — never intake again for a run past it.
-- **Relaunched by the Stop hook, or after compaction** → the same resume (resume protocol), by the session that already owns the run. It is not a new start: no model choice is confirmed again (model protocol), and a relaunch reads again no protocol it has already read (Your context).
+- **Relaunched by the Stop hook, or after compaction** → the same resume (resume protocol), by the session that already owns the run. It is not a new start: no model choice is confirmed again (model protocol).
 
 ## The run, by size
 
@@ -100,7 +100,7 @@ Intake classifies the idea as *small*, *medium*, *large* or *very large* (intake
 
 ## Reference files
 
-Each is under the plugin root, in `references/`. Read it in full when its moment arrives; after a compaction or a resume in a new session, read again the ones the recorded point needs (Phase −1).
+Each is under the plugin root, in `references/`.
 
 | File | Read |
 |---|---|
