@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8.0 — 2026-12-13
+
+The implementer proves each behavior once, and the reviewer can have a surplus test removed. Until now every rule about tests pushed one way: the implementer had no limit, and the reviewer could only report a missing proof. On two projects built with the plugin, a feature of 9 to 11 acceptance criteria added 76 to 95 tests, 71 and 89 of them in the implementer's first pass; one project proved the same behavior in two or three layers, and the other opened a new test file per feature with the same ten or more module mocks declared again.
+
+- **Implementer, new item 10 — *Prove each behavior once*.** A behavior is proven at the outermost entry point a test can drive with only what is outside the product replaced — the route, the job, the command, the rendered screen; when driving one would need the product's own modules replaced, the next layer in is that point. A test below it is only for a branch no test at it can reach. A case goes into the test file that already covers the entry point before a new file is created. A new function alone gets no test.
+- **A fix changes the test that already covers the behavior.** On a re-dispatch the implementer corrects or extends that test and sees it fail before the fix; a new test only when none reaches the behavior. A fix to wording no test asserts adds none: the verifier reads it in the product. Before, every fix got a test of its own.
+- **Reviewer, new check — *Surplus tests*.** Among the tests the run added — from round 2, the ones the last fold added — a repeated proof, a test double that returns the value the test asserts, and an assertion of a constant against its own text or of what the type checker guarantees are each a `proof` finding, fixed by removing the test or merging its assertion into the one that stays. A test that existed before the run is never judged. It can add a build round when it is the only item left.
+- **The project's written rule wins.** A testing rule in the project's `CLAUDE.md`, `AGENTS.md` or `REVIEW.md` comes before item 10 and before the reviewer's check; what the neighboring tests happen to do does not, which is the one place the implementer no longer follows the codebase's pattern.
+- **No production code for tests only.** The implementer adds no export, flag or parameter that only a test uses.
+- **Contract change (additive):** `IMPLEMENTER-REPORT` gains `inner_tests` — each test below the outermost entry point, with the branch no test at it can reach. The orchestrator logs it under `### Inner tests` in `loop-state.md`, and the reviewer does not report a test listed there whose branch holds.
+- **`weight: proof` is now a fault in the proof,** no longer only a gap in the evidence, since a surplus test is one. The Loop Report says how many `proof` findings removed or merged a test.
+- **The Sonnet 5.5 guide** no longer carries its own limit on tests: its line points to item 10, which holds for every model.
+- **`scripts/check-coherence.js`** checks that the *Tests that prove nothing new* sentence is the same, word for word, in the implementer's and the reviewer's instructions.
+- **Sources.** Anthropic's verification post for the end-to-end test as the one to keep, and openclaw's `test-audit` skill for the rest; the README's credits say which rule comes from which.
+- **`SKILL.md` is unchanged.**
+- **No testbed run. Not exercised live:** item 10 on a real feature, an `inner_tests` entry, a surplus-test finding and its fix, and a project rule that overrides them. `scripts/check-coherence.js` passes.
+
 ## 1.7.2 — 2026-12-12
 
 The model protocol no longer says how its tables were derived; the README says it. The orchestrator reads the model protocol at every start, and both tables of *Recommended choices* are complete for the five levels, so a run reads a mark and never derives one.

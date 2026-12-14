@@ -299,6 +299,26 @@ function checkCiteRule() {
   return failures;
 }
 
+/**
+ * The implementer and the reviewer carry the same *Tests that prove nothing new* sentence, word for word:
+ * the maker avoids what the checker reports, and each reads only its own instructions file.
+ */
+function checkSurplusTestRule() {
+  const marker = '**Tests that prove nothing new.**';
+  const failures = [];
+  const sentences = new Map();
+  for (const role of ['implementer', 'reviewer']) {
+    const file = `references/${role}-instructions.md`;
+    const text = read(path.join(ROOT, file));
+    const starts = text.split(marker).length - 1;
+    const end = text.indexOf('guarantees.', text.indexOf(marker));
+    if (starts !== 1 || end === -1) failures.push(`${file} has ${starts} "${marker}" sentences ending in "guarantees."; expected 1`);
+    else sentences.set(file, text.slice(text.indexOf(marker), end + 'guarantees.'.length));
+  }
+  if (new Set(sentences.values()).size > 1) failures.push(`the "${marker}" sentence differs between ${[...sentences.keys()].join(', ')}`);
+  return failures;
+}
+
 /** Keys of the four report templates whose value is an enum `<a | b>`, with the union of their values. */
 function reportEnums() {
   const enums = new Map();
@@ -395,6 +415,7 @@ const CHECKS = [
   ["the README's ladder and family table match the model protocol", checkReadmeTables],
   ['report values match the templates', checkReportValues],
   ['one cite rule in the four role contracts', checkCiteRule],
+  ['one surplus-test sentence in the implementer and reviewer contracts', checkSurplusTestRule],
   ['JSON parses', checkJson],
   ['hooks pass node --check', checkHookSyntax],
   ['plugin.json matches CHANGELOG', checkVersion],
