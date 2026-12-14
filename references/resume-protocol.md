@@ -5,6 +5,7 @@ Read when a start finds no new idea (SKILL.md, Phase −1): an empty input or on
 ## What was interrupted
 
 - `.uroboros/intake.md` exists → the run was interrupted during intake. Restore its ACTIVE FLAGS (overridden by flags on this invocation), its decision tree and its logs, and continue the intake protocol from the recorded frontier.
+- The marker's `mode` is `prune` → it is a prune, not a run. Tell the user that `/uroboros:prune` with no arguments resumes it, and change nothing in its folder.
 - The marker names a run that is `"active"` or `"stopped"` and whose state file shows it incomplete → resume it. Write this session's id into `session_id` and `"active"` into `status` with Edit (SKILL.md, Your context), restore the recorded ACTIVE FLAGS, re-resolve the MODEL GUIDES, and read the protocol of the recorded point: the loop protocol always; the plan protocol while the plan of a large or very large run is not CLEAN; the implement protocol from the first implementer dispatch on; the verify protocol during verification. Check open dispatches and stale results (loop protocol) and base drift (implement protocol, step A, item 2), then continue from the recorded point — never from intake.
 - The marker names a run that is `"complete"` and whose state file holds `JOINT REPORT: pending` → read the parts protocol and follow P5.
 - Neither → tell the user there is nothing to resume and ask for an idea.

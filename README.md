@@ -6,6 +6,8 @@ You give one raw idea. Uroboros takes it to working code: it asks you every deci
 
 How much of that runs depends on the size of the idea. Changing the color of a button does not go through the steps a new feature with its own data does. Nothing else needs to be installed in your project.
 
+A second command, `/uroboros:prune`, goes the other way: it takes the tests a project already has and leaves fewer of them proving the same behaviors (*Pruning tests*, below).
+
 > *The uroboros is the serpent that eats its own tail: a loop. This one also refuses to swallow assumptions.*
 
 ## Why
@@ -26,12 +28,13 @@ Coding agents are optimized to keep moving: they make "informed guesses," accept
 | Component | Role |
 |---|---|
 | `/uroboros:run` (skill) | **The orchestrator.** Intake, the artifacts, every dispatch, the final Loop Report. The only agent that talks to you. You start it; Claude invokes it itself only in a session the plugin started for one part of a split idea (below). |
-| `uroboros-reviewer` (subagent) | **The checker.** Fresh context, read-only. Audits `goal.md`, the plan and the code; `CLEAN` requires evidence. The same agent also runs as the **refuter**, which tries to answer each question from the record before it reaches you. |
-| `uroboros-implementer` (subagent) | **The maker.** Fresh context, write-capable. Builds what the criteria ask and nothing else, declares anything visible it had to add that nobody asked for, and reports ambiguities instead of guessing. |
+| `/uroboros:prune` (skill) | **The orchestrator of a prune.** Has the tests of one folder or package listed and checked, asks you once, and removes only the ones whose proof holds. It changes tests only. You start it, by typing it or by asking for a prune. |
+| `uroboros-reviewer` (subagent) | **The checker.** Fresh context, read-only. Audits `goal.md`, the plan and the code; `CLEAN` requires evidence. The same agent also runs as the **refuter**, which tries to answer each question from the record before it reaches you. In a prune it checks the list and then what was applied. |
+| `uroboros-implementer` (subagent) | **The maker.** Fresh context, write-capable. Builds what the criteria ask and nothing else, declares anything visible it had to add that nobody asked for, and reports ambiguities instead of guessing. In a prune it lists the candidates and applies the ones you approved. |
 | `uroboros-verifier` (subagent) | **The checker that uses the product.** Runs commands and drives a browser but never edits the project. Starts the product on local hosts, calls its API or CLI and drives its UI, criterion by criterion, then probes each rule, error and edge, with evidence. |
 | `references/` | The protocol of each stage and the instructions of each role, read only when its moment arrives, which keeps the always-loaded skill short. |
-| `hooks/goal-gate.js` | **Keeps a run alive.** A Stop hook: while `.uroboros/active-run.json` records an active run, it relaunches the session that owns it when a turn ends with no subagent working (capped by `--rounds`). Inert in every other session. |
-| `hooks/no-recommended.js` | **Neutral options.** A PreToolUse hook on `AskUserQuestion`: in the session that owns a run, it refuses a question with an option marked as recommended — every question but the model and effort ones, which may mark one family, one effort — with the word alone, in a dialog that asks no family — and one option when a role's choice is raised. Silent in every other case. |
+| `hooks/goal-gate.js` | **Keeps a run alive.** A Stop hook: while `.uroboros/active-run.json` records an active run or prune, it relaunches the session that owns it when a turn ends with no subagent working (capped by `--rounds`). Inert in every other session. |
+| `hooks/no-recommended.js` | **Neutral options.** A PreToolUse hook on `AskUserQuestion`: in the session that owns a run or a prune, it refuses a question with an option marked as recommended — every question but the model and effort ones, which may mark one family, one effort — with the word alone, in a dialog that asks no family — and one option when a role's choice is raised. Silent in every other case. |
 | `hooks/resume-context.js` | **Compaction recovery.** A SessionStart hook for `compact`: it names the files the owning session re-reads, so it resumes from disk instead of from a summary. |
 
 Each role is one agent. The model and the effort you choose are passed on every dispatch; the agents carry no rules of their own and read their instructions from `references/`.
@@ -40,7 +43,7 @@ Each role is one agent. The model and the effort you choose are passed on every 
 
 - **Claude Code 2.1.292 or later**: the effort you choose for each subagent is passed on its dispatch, which older versions cannot do. A run on an older version stops before its first dispatch and says so.
 - **Node.js** on your PATH, and an accepted workspace **trust dialog**: the three hooks are Node scripts registered for every session where the plugin is enabled. They exit immediately when no run is active; without Node, Claude Code shows a `hook error` notice each time a turn ends.
-- **Git**, in practice: the feature branch, the snapshots that tell what a run changed, and the private record of what you typed all rely on it. Without git a run still works, with the fallbacks noted below.
+- **Git**, in practice: the feature branch, the snapshots that tell what a run changed, and the private record of what you typed all rely on it. Without git a run still works, with the fallbacks noted below. A prune needs git: without it nothing it removed could be put back, so it stops.
 - Optional: **[Claude in Chrome](https://code.claude.com/docs/en/chrome)** connected (or the Claude desktop app's built-in browser) so the verifier can drive a UI. Without a browser, the UI scenarios are listed before the run closes, and you choose whether to connect one and verify again or leave them unverified.
 
 ## Install
@@ -123,12 +126,49 @@ By default Uroboros asks about everything. Flags let you delegate — but a supp
 | `--parallel=N` | The first build round runs the groups of work that share no file at the same time, at most N implementers at once. Each extra implementer reads the feature's artifacts again: on a small feature a wave cost 48% more and saved no time. Leave it off for projects whose tests cannot run twice at the same time (a fixed port, a shared local database). |
 | `--goal` | Accepted and ignored. Before 1.0.0 it selected the flow every run now uses. |
 
+### Pruning tests — `/uroboros:prune`
+
+Every run leaves tests behind, and tests only add up. `/uroboros:prune` takes one folder or package of your project and leaves fewer tests proving the same behaviors. It changes tests only — never the product's code — removes nothing you did not approve, and commits nothing.
+
+```
+/uroboros:prune packages/core
+/uroboros:prune
+```
+
+With no folder, it lists the project's folders with how many test files each holds and asks which one.
+
+1. **Baseline.** Your project's checks run on the untouched tree. A test that already fails, or fails only sometimes, is never removed and never counted on. With no check to run, the prune stops: it could prove nothing.
+2. **The list.** The implementer reads the tests, 40 files per dispatch, and writes one entry per candidate in `.uroboros/prune-<n>/ledger.md`: the test, why it is a candidate, the test that stays and proves the same thing, and how that will be proven. A candidate has one of six causes:
+   - it proves again what another test already proves at the outermost point a test can drive — the route, the job, the command, the screen;
+   - its test double returns the very value it then asserts;
+   - it compares a constant with its own text;
+   - it repeats what the type checker already guarantees;
+   - it cannot fail: it has no assertion that can, or it still passes when what its title promises is broken;
+   - its file drives an entry point another test file already covers, on a copy of that file's setup. These tests move into one file; none goes.
+
+   A test that fits none of them stays, and so does one a rule in your `CLAUDE.md`, `AGENTS.md` or `REVIEW.md` asks for.
+3. **The check.** The reviewer, in fresh context and read-only, reads every entry — the candidate, the test that stays and the code under both — and confirms or rejects it. A rejection is final: that test stays.
+4. **One question.** You get the count per cause with an example of each, how many entries the checker rejected, and the path of the list: *Apply the whole list*, *Apply nothing*, or write what to leave out.
+5. **Proof, then removal.** Before a test goes, the implementer breaks on purpose the code it claims to prove — one small change, put back byte for byte — and runs the test that stays. When that test does not notice, the entry is not applied, and the report says so: a test listed as surplus that turned out to prove something. A test that "cannot fail" is shown still passing with the code broken. A test moved into a file whose setup differs in anything from its own is shown failing there first, each one on its own, or the files stay apart.
+6. **The result.** The orchestrator puts back any file that changed outside the approved entries, runs your checks, and compares the number of tests with what the applied entries say they removed. The reviewer then reads the diff: nothing outside the list, every moved assertion as strict as it was, every proof holding in the code. What it finds is put back, never argued.
+7. **The report.** Tests, files, lines and the time of each check, before and after; what was applied, what was not and why; and every behavior left with no test at all, so you can decide whether one deserves a test in a `/uroboros:run`.
+
+| Flag | Effect |
+|---|---|
+| `--auto` | Asks only the model and effort of the two roles. The list is written and checked, and **nothing is applied**: removing a test is never assumed. |
+| `--reviewer=<model>:<effort>` | Pre-answers the checker's model and effort. |
+| `--implementer=<model>:<effort>` | Same for the role that lists and removes. |
+| `--rounds=N` | How many times a faulty application is fixed before the prune stops (default 3). Also caps the Stop hook's relaunches. |
+
+**What it does not do.** It writes no test, so a behavior nothing proved stays unproven until you ask for one. It changes no product code, so an export or a flag only a removed test used stays. It does not judge a test by its age, its speed or its name. And it has been tried twice, not measured: before 1.10.0 shipped, two live prunes in one project — a folder of 22 test files and 123 tests, then one of 84 files and 718 tests — deleted 2 and 13 tests and merged 4 and 2 files. About 2 tests in 100 went, and the time of the project's test command did not go down: expect a prune to remove what is provably repeated, not to make a large suite small. The 40 files per dispatch are a choice, not a result. A prune resumes like a run: `/uroboros:prune` with no folder picks up the one in progress.
+
 ## What a run writes, and where
 
 | Where | What | Shared with your team? |
 |---|---|---|
 | `.git/uroboros/private/` | What you typed: the idea, your messages, your answers. | Never — it is inside `.git`, and every worktree of the repository reads the same file. |
 | `.uroboros/<feature>/` | `goal.md`, `plan.md` on a large or very large run, and `loop-state.md`: decisions restated in neutral words, findings, gate results. | If you commit it. Keep `loop-state.md` on disk either way: later runs read what you decided there. |
+| `.uroboros/prune-<n>/` | A prune's `loop-state.md` and its `ledger.md`: every candidate with its cause and the test that stays, the checker's rejections, what you approved, and what happened to each entry. | If you commit it. |
 | `.uroboros/project-notes.md` | Technical facts runs verified about the project — gate commands, how to start the product, setup traps. Never about your machine. | Commit it. |
 | `.uroboros/glossary.md` | The names you give the product's things, so questions call them what you call them. | Commit it; edit it freely. |
 | `.uroboros/model-record.md` | One line per role and setting a run used: the model and effort, the level, the release, and whether it fell short, was enough, or (implementer only) had slack. The next run's effort marks follow it. | Commit it. |
@@ -200,6 +240,8 @@ Haiku is never marked as a family: it passed every row at some effort, and cost 
 
 **What they do not say.** Each measured level is one feature, and Opus at medium caught everything planted in each, so the evals show where a cheaper setting lost nothing — not what a harder feature needs. Levels 1, 2 and 5, the four hard-work signals other than a migration, and Fable were not measured. Once a family has a release newer than the one its row rests on — Sonnet 5.5, Opus 5.5 and Haiku 5.5 from the testbed, Fable 5.2 from the guide — its efforts carry no mark until it is measured again, and a newer Sonnet or Opus also leaves the family question unmarked. The choice stays yours.
 
+**In a prune.** Its two questions mark as a level-3 run's do: the implementer's rows for the role that lists and removes, the reviewer's for the one that checks. No prune was measured; level 3 is borrowed from a large feature, whose work is the closest the testbed has — careful reading across many files. A prune neither reads nor writes `.uroboros/model-record.md`, and never offers to raise a role's choice.
+
 **Your project's own runs.** Each run writes to `.uroboros/model-record.md` one line per role and setting: the family, effort and level it ran on, the model release, and whether it was `short`, `enough` or — for the implementer only — `slack`. `short` is written the moment a sign shows the setting fell short (below), whatever you answer and in every mode, so a run that stops still leaves it. `slack` means every check run of the first round passed the first time, the first review returned `CLEAN` and the first verification passed. `enough` is neither; when both hold, `short` wins. When the run closes, each role's last setting gets its line, unless it already has a `short` one. A reviewer, refuter or verifier is never recorded as `slack`: one that found nothing cannot be told from one that missed something.
 
 The next run in the project reads, for each family, the role's latest line at the same level on the release that family runs today, and moves only that family's effort mark — the family marked stays the table's. It starts from the effort that line ran on: one effort up after `short`, one effort down after `slack`, and after `enough` that same effort when it is above the ladder's rung — a raise that worked is kept — otherwise the rung. Never below `low`, and never `max`: `xhigh` instead.
@@ -236,7 +278,8 @@ Until 0.32.0 Uroboros drove [GitHub Spec Kit](https://github.com/github/spec-kit
 - Doing less review where the work is simple, and keeping the plan at the level of design, follow Anthropic's [Harness design for long-running application development](https://www.anthropic.com/engineering/harness-design-long-running-apps): an evaluator is worth its cost when the task is beyond what the model does reliably alone, and a plan that fixes granular detail up front passes its errors on to the code. Naming how each risky step is retried or undone comes from OpenAI's [execution plans for Codex](https://developers.openai.com/cookbook/articles/codex_exec_plans).
 - Keeping the checks out of reach of the change they judge, never re-running a flaky test until it passes, running the cheap checks first and the heavy ones before the change is accepted, review rules a diff triggers, and property-style probes come from Anthropic's [How the Claude Code team thinks about verification](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/). The verifier follows [How the Claude Code team does code review](https://claude.dev/blog/solving-code-review-at-anthropic/): give Claude something it can run, and have it show the output instead of saying it is done.
 - Proving each behavior once, where a user or a caller meets it, follows two sources. Anthropic's verification post, linked above, would keep the end-to-end test if it had to pick one kind, because a unit test can pass while the feature is broken. [openclaw's `test-audit` skill](https://github.com/openclaw/openclaw/blob/main/.agents/skills/test-audit/SKILL.md) gives the rest: extend an existing test before adding one, no assertion that only repeats a type guarantee, no mock that supplies the result, no production seam that only tests use. The text is this plugin's own. It answers what two projects built with the plugin showed in December 2026: eight to nine tests per acceptance criterion, nearly all written in the implementer's first pass, some of them proving again, at an inner layer, what a test at the entry point already proved.
-- The run skill is kept short and points to one file per stage, as Claude Code's [skills documentation](https://code.claude.com/docs/en/skills) asks: after a compaction only the start of a skill is kept.
+- Removing tests a project already has follows the same two sources. Anthropic's verification post says that test suites "only grow if you let them", and that its team tidies them up on a routine. openclaw's [test-pruning campaign](https://github.com/openclaw/openclaw/blob/main/.agents/skills/test-audit/CAMPAIGN.md) gives the shape: a ledger that names, for each test to delete, the proof that remains; independent reviewers who compare what was deleted with the tests that stay; and a deliberate mutation of the production code to confirm that the test which stays goes red, restored byte for byte. Its `test-audit` skill adds that a test failing on the baseline may be a bug to repair, not a test to delete. A prune makes that mutation before each removal, where the campaign makes it for a contract it restores. One deliberate departure: for a long task that spans several context windows, Anthropic's [prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-4-best-practices) suggest reminding Claude that "It is unacceptable to remove or edit tests". A build still follows it — the implementer never weakens a check to pass. A prune removes tests, but only the ones you approved, and only after that proof.
+- Each skill is kept short and points to one file per stage, as Claude Code's [skills documentation](https://code.claude.com/docs/en/skills) asks: after a compaction only the start of a skill is kept.
 - Uroboros was born on top of [GitHub Spec Kit](https://github.com/github/spec-kit) and ran its pipeline until 0.32.0.
 - [uroboros-testbed](https://github.com/NicolasET/uroboros-testbed) measures the plugin on fixed scenarios (ambiguities caught, hidden tests passed, questions, cost, time), and the results are compared between the versions it was run on. Since 1.5.0 a release does not require a run: its notes link the run or list what no live run exercised.
 

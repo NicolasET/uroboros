@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stop hook for a Uroboros run. Replicates /goal semantics:
+// Stop hook for a Uroboros run or prune. Replicates /goal semantics:
 // while .uroboros/active-run.json records an active run owned by the
 // stopping session, block the stop so the session relaunches and the
 // orchestrator resumes from loop-state.md. Every other session in the repo
@@ -59,12 +59,13 @@ process.stdin.on('end', () => {
     return;
   }
 
-  // Every run writes `mode: "goal"`. A marker with another `mode` belongs to
-  // a run of spec-kit's pipeline, which left the plugin in 1.0.0 and is never
-  // kept alive. A marker without `mode` predates 0.21.0 and is a run only if
-  // it carries the round fields.
+  // A run writes `mode: "goal"` and a prune `mode: "prune"`. A marker with
+  // another `mode` belongs to a run of spec-kit's pipeline, which left the
+  // plugin in 1.0.0 and is never kept alive. A marker without `mode` predates
+  // 0.21.0 and is a run only if it carries the round fields.
+  const isPrune = run.mode === 'prune';
   const isRun = run.mode === 'goal' || (run.mode === undefined && Object.prototype.hasOwnProperty.call(run, 'rounds_max'));
-  if (!isRun) {
+  if (!isRun && !isPrune) {
     allow();
     return;
   }
@@ -106,19 +107,23 @@ process.stdin.on('end', () => {
   }
 
   const dir = typeof run.dir === 'string' && run.dir ? run.dir : '.uroboros';
-  process.stdout.write(
-    JSON.stringify({
-      decision: 'block',
-      reason:
-        `Uroboros run "${run.feature || 'unknown'}" is still active ` +
-        `(relaunch ${run.relaunches}/${uncapped ? 'uncapped' : max}${backgroundTasks ? '; no subagent is running' : ''}). Read ${dir}/loop-state.md and ` +
-        `.uroboros/active-run.json, then resume the run per the uroboros ` +
-        `run skill (skills/run/SKILL.md, Phase −1). When the goal is met ` +
-        `(reviewer CLEAN with evidence + green gate + verification passed) set status ` +
-        `"complete" in .uroboros/active-run.json; if you must stop (round cap ` +
-        `exhausted, unrecoverable error), set status "stopped" and report to ` +
-        `the user.`,
-    })
-  );
+  const count = `relaunch ${run.relaunches}/${uncapped ? 'uncapped' : max}${backgroundTasks ? '; no subagent is running' : ''}`;
+  const reason = isPrune
+    ? `Uroboros prune "${run.feature || 'unknown'}" is still active (${count}). Read ${dir}/loop-state.md and ` +
+      `.uroboros/active-run.json, then resume the prune per the uroboros ` +
+      `prune skill (skills/prune/SKILL.md; prune protocol, Resume). When the prune is done ` +
+      `(checker CLEAN with evidence + green gate + only the approved tests changed) set status ` +
+      `"complete" in .uroboros/active-run.json; if you must stop (fix rounds ` +
+      `exhausted, unrecoverable error), set status "stopped" and report to ` +
+      `the user.`
+    : `Uroboros run "${run.feature || 'unknown'}" is still active ` +
+      `(${count}). Read ${dir}/loop-state.md and ` +
+      `.uroboros/active-run.json, then resume the run per the uroboros ` +
+      `run skill (skills/run/SKILL.md, Phase −1). When the goal is met ` +
+      `(reviewer CLEAN with evidence + green gate + verification passed) set status ` +
+      `"complete" in .uroboros/active-run.json; if you must stop (round cap ` +
+      `exhausted, unrecoverable error), set status "stopped" and report to ` +
+      `the user.`;
+  process.stdout.write(JSON.stringify({ decision: 'block', reason }));
   process.exit(0);
 });

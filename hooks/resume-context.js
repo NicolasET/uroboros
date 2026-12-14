@@ -48,11 +48,13 @@ process.stdin.on('end', () => {
     return;
   }
 
-  // A marker with another `mode` belongs to a run of spec-kit's pipeline,
-  // which left the plugin in 1.0.0: there is nothing to resume. A marker
-  // without `mode` predates 0.21.0 and is a run only if it carries the round fields.
+  // A run writes `mode: "goal"` and a prune `mode: "prune"`. A marker with
+  // another `mode` belongs to a run of spec-kit's pipeline, which left the
+  // plugin in 1.0.0: there is nothing to resume. A marker without `mode`
+  // predates 0.21.0 and is a run only if it carries the round fields.
+  const isPrune = run.mode === 'prune';
   const isRun = run.mode === 'goal' || (run.mode === undefined && Object.prototype.hasOwnProperty.call(run, 'rounds_max'));
-  if (!isRun) {
+  if (!isRun && !isPrune) {
     quiet();
     return;
   }
@@ -64,23 +66,21 @@ process.stdin.on('end', () => {
   }
 
   const read = [
-    path.join(pluginRoot, 'skills', 'run', 'SKILL.md'),
-    path.join(pluginRoot, 'references', 'resume-protocol.md'),
+    path.join(pluginRoot, 'skills', isPrune ? 'prune' : 'run', 'SKILL.md'),
+    path.join(pluginRoot, 'references', isPrune ? 'prune-protocol.md' : 'resume-protocol.md'),
     path.resolve(cwd, stateFile),
     markerPath(cwd),
   ];
 
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'SessionStart',
-        additionalContext:
-          // Worded as facts, as the hooks reference asks of SessionStart context.
-          `Uroboros run "${run.feature || 'unknown'}" is active in this session, and the session's context was just compacted. ` +
-          `The run's rules and its state are on disk, in these files: ${read.join(', ')}. ` +
-          `A compacted run goes on from those files, read in full, starting at the resume check (Phase −1 and the resume protocol) — open dispatches, stale results, base drift — and continues from the point the state file records.`,
-      },
-    })
-  );
+  // Worded as facts, as the hooks reference asks of SessionStart context.
+  const additionalContext = isPrune
+    ? `Uroboros prune "${run.feature || 'unknown'}" is active in this session, and the session's context was just compacted. ` +
+      `The prune's rules and its state are on disk, in these files: ${read.join(', ')}. ` +
+      `A compacted prune goes on from those files, read in full, starting at the prune protocol's Resume section — open dispatches, a mutation left in product code — and continues from the stage the state file records.`
+    : `Uroboros run "${run.feature || 'unknown'}" is active in this session, and the session's context was just compacted. ` +
+      `The run's rules and its state are on disk, in these files: ${read.join(', ')}. ` +
+      `A compacted run goes on from those files, read in full, starting at the resume check (Phase −1 and the resume protocol) — open dispatches, stale results, base drift — and continues from the point the state file records.`;
+
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } }));
   process.exit(0);
 });

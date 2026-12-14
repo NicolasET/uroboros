@@ -11,7 +11,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const REPORT_NAMES = ['LOOP-REVIEW-FINDINGS', 'LOOP-REFUTER-RESULTS', 'IMPLEMENTER-REPORT', 'VERIFIER-REPORT'];
+const REPORT_NAMES = ['LOOP-REVIEW-FINDINGS', 'LOOP-REFUTER-RESULTS', 'IMPLEMENTER-REPORT', 'VERIFIER-REPORT', 'PRUNE-MAKER-REPORT', 'PRUNE-CHECKER-REPORT'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const ROLES = ['reviewer', 'implementer', 'verifier'];
 
@@ -35,6 +35,16 @@ const read = (file) => fs.readFileSync(file, 'utf8');
 /** Markdown the plugin and its maintainers read. */
 function pluginMarkdown() {
   return ALL_FILES.filter((f) => f.endsWith('.md'));
+}
+
+/** The role files — each the whole of what one subagent reads: `references/<role>-instructions.md`. */
+function roleFiles() {
+  return ALL_FILES.map(rel).filter((f) => /^references\/[\w-]+-instructions\.md$/.test(f)).sort();
+}
+
+/** The skills' entry files: `skills/<name>/SKILL.md`. */
+function skillFiles() {
+  return ALL_FILES.map(rel).filter((f) => /^skills\/[\w-]+\/SKILL\.md$/.test(f)).sort();
 }
 
 // ---------------------------------------------------------------- checks
@@ -281,15 +291,15 @@ function checkAgents() {
 }
 
 /**
- * The four role contracts carry the same *Cite, do not paste* line, word for word (model protocol, Short reports):
+ * Every role contract carries the same *Cite, do not paste* line, word for word (model protocol, Short reports):
  * a role subagent reads only its own instructions file, so the rule is copied into each and kept alike here.
  */
 function checkCiteRule() {
   const marker = '**Cite, do not paste.**';
   const failures = [];
   const lines = new Map();
-  for (const role of ['reviewer', 'refuter', 'implementer', 'verifier']) {
-    const file = `references/${role}-instructions.md`;
+  if (!roleFiles().length) return ['references: no role file (<role>-instructions.md) found'];
+  for (const file of roleFiles()) {
     const found = read(path.join(ROOT, file)).split(/\r?\n/).filter((l) => l.includes(marker));
     if (found.length !== 1) failures.push(`${file} has ${found.length} "${marker}" lines; expected 1`);
     else lines.set(file, found[0].slice(found[0].indexOf(marker)).trim());
@@ -300,15 +310,16 @@ function checkCiteRule() {
 }
 
 /**
- * The implementer and the reviewer carry the same *Tests that prove nothing new* sentence, word for word:
- * the maker avoids what the checker reports, and each reads only its own instructions file.
+ * Every role file that names *Tests that prove nothing new* carries the same sentence, word for word: a maker avoids or
+ * lists what a checker reports, and each reads only its own instructions file. A maker never carries it alone.
  */
 function checkSurplusTestRule() {
   const marker = '**Tests that prove nothing new.**';
   const failures = [];
   const sentences = new Map();
-  for (const role of ['implementer', 'reviewer']) {
-    const file = `references/${role}-instructions.md`;
+  const carriers = roleFiles().filter((file) => read(path.join(ROOT, file)).includes(marker));
+  if (carriers.length < 2) failures.push(`"${marker}" is in ${carriers.length} role file(s); a maker and its checker both carry it`);
+  for (const file of carriers) {
     const text = read(path.join(ROOT, file));
     const starts = text.split(marker).length - 1;
     const end = text.indexOf('guarantees.', text.indexOf(marker));
@@ -319,7 +330,7 @@ function checkSurplusTestRule() {
   return failures;
 }
 
-/** Keys of the four report templates whose value is an enum `<a | b>`, with the union of their values. */
+/** Keys of the report templates whose value is an enum `<a | b>`, with the union of their values. */
 function reportEnums() {
   const enums = new Map();
   for (const file of pluginMarkdown()) {
@@ -388,18 +399,44 @@ function checkVersion() {
   return latest[1] === version ? [] : [`plugin.json is ${version} but the latest CHANGELOG section is ${latest[1]}`];
 }
 
-/** Every flag of the orchestrator's flag table is in its argument-hint and in the README's flag table. */
+/** Every flag of each skill's flag table is in that skill's argument-hint and in a flags table of the README. */
 function checkFlags() {
   const failures = [];
-  const skill = read(path.join(ROOT, 'skills', 'run', 'SKILL.md'));
   const readme = read(path.join(ROOT, 'README.md'));
-  const hint = (/^argument-hint:\s*(.*)$/m.exec(skill) || [])[1] || '';
-  // A row may name several flags in its first cell: `--reviewer=`, `--implementer=` …
-  const flags = [...skill.matchAll(/^\|\s*(`--[^|]*)\|/gm)].flatMap((row) => [...row[1].matchAll(/`(--[a-z-]+)/g)].map((m) => m[1]));
-  if (!flags.length) return ['skills/run/SKILL.md: no flag table found'];
-  for (const flag of new Set(flags)) {
-    if (!hint.includes(flag)) failures.push(`skills/run/SKILL.md: flag ${flag} is missing from argument-hint`);
-    if (!new RegExp(`^\\|\\s*\`${flag}`, 'm').test(readme)) failures.push(`README.md: flag ${flag} is missing from the flags table`);
+  if (!skillFiles().length) return ['skills: no SKILL.md found'];
+  for (const file of skillFiles()) {
+    const skill = read(path.join(ROOT, file));
+    const hint = (/^argument-hint:\s*(.*)$/m.exec(skill) || [])[1] || '';
+    // A row may name several flags in its first cell: `--reviewer=`, `--implementer=` …
+    const flags = [...skill.matchAll(/^\|\s*(`--[^|]*)\|/gm)].flatMap((row) => [...row[1].matchAll(/`(--[a-z-]+)/g)].map((m) => m[1]));
+    if (!flags.length) {
+      failures.push(`${file}: no flag table found`);
+      continue;
+    }
+    for (const flag of new Set(flags)) {
+      if (!hint.includes(flag)) failures.push(`${file}: flag ${flag} is missing from argument-hint`);
+      if (!new RegExp(`^\\|\\s*\`${flag}`, 'm').test(readme)) failures.push(`README.md: flag ${flag} of ${file} is missing from the flags tables`);
+    }
+  }
+  return failures;
+}
+
+/**
+ * Every marker mode a prompt writes — `{"mode": "<mode>", …` in a skill or a protocol — is one the Stop hook keeps alive and the
+ * SessionStart hook resumes: a mode a hook does not know is a run that stops at the first turn end and loses its rules at a compaction.
+ */
+function checkMarkerModes() {
+  const failures = [];
+  const modes = new Map();
+  for (const file of pluginMarkdown().filter((f) => /^(skills|references)\//.test(rel(f)))) {
+    for (const m of read(file).matchAll(/\{"mode":\s*"([a-z-]+)"/g)) if (!modes.has(m[1])) modes.set(m[1], rel(file));
+  }
+  if (!modes.size) return ['no marker found in the prompts ({"mode": "<mode>", …}) — the parser no longer matches them'];
+  for (const hook of ['goal-gate.js', 'resume-context.js']) {
+    const source = read(path.join(ROOT, 'hooks', hook));
+    for (const [mode, file] of modes) {
+      if (!source.includes(`run.mode === '${mode}'`)) failures.push(`hooks/${hook} does not know the marker mode "${mode}" that ${file} writes`);
+    }
   }
   return failures;
 }
@@ -414,12 +451,13 @@ const CHECKS = [
   ['the ladder has a rung for every role, family and level', checkLadderComplete],
   ["the README's ladder and family table match the model protocol", checkReadmeTables],
   ['report values match the templates', checkReportValues],
-  ['one cite rule in the four role contracts', checkCiteRule],
-  ['one surplus-test sentence in the implementer and reviewer contracts', checkSurplusTestRule],
+  ['one cite rule in every role contract', checkCiteRule],
+  ['one surplus-test sentence in the role contracts that carry it', checkSurplusTestRule],
   ['JSON parses', checkJson],
   ['hooks pass node --check', checkHookSyntax],
   ['plugin.json matches CHANGELOG', checkVersion],
   ['flags are documented', checkFlags],
+  ['hooks know every marker mode', checkMarkerModes],
 ];
 
 let failed = 0;
