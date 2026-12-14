@@ -1,6 +1,6 @@
 # Verify protocol — the product used, not only tested
 
-Read when a build round reaches CLEAN-with-evidence and a green gate (loop protocol, The build rounds). The gate (step A2) proves the code passes its own tests; verification proves the product does what the user approved when it is used. It is part of the gate: the build is not done while a scenario fails (hard rule 5).
+Read when a build round reaches CLEAN-with-evidence and a green gate, its closing checks included (loop protocol, The build rounds). The gate (step A2) proves the code passes its own tests; verification proves the product does what the user approved when it is used. It is part of the gate: the build is not done while a scenario fails (hard rule 5).
 
 ## V1 — Dispatch
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.9.0 — 2026-12-14
+
+The slow checks of a gate can wait for the close. Until now every recorded gate command ran on the untouched tree and after every implementer dispatch. On one project built with the plugin the end-to-end command alone took 13 to 28 minutes, and a feature of four build rounds ran the whole gate five times.
+
+- **New question about the run — which checks to leave for the close.** The first gate run records how long each command took (`GATE TIMES`). When the gate has two or more commands and that run took more than 10 minutes in all, the run asks one multi-select question with each command's time: the three slowest as options, *Run them all in every round*, and any other in the free-form answer. The commands chosen are recorded as `CLOSING CHECKS` with their `D<n>`. It is asked under `--only-business` too; under `--auto` nothing is left for the close, as an `A<n>`.
+- **When a closing check runs.** On the untouched tree, as before, and on every tree the reviewer returns `CLEAN` for, before the verifier — never between groups, before a wave or after a dispatch. A red one is a gate failure like any other: the `CLEAN` does not stand and the next round fixes it. The whole gate still passes on the code a run closes with, so invariant 8 holds unchanged; a failure in a closing check is seen later and costs a round then.
+- **The answer holds for the project.** A later run applies an earlier feature's answer without asking while its recorded gate commands are the same as that feature's, and says so in one line; a gate whose commands changed is asked again.
+- **The reviewer** is told the closing checks have not run on the tree it judges and that this is no failure; a test of one may be cited as `gate` evidence, since the orchestrator runs it before the `CLEAN` counts.
+- **The implementer** never runs a closing check whole, only the tests of it that cover its criteria. The Opus 5.5 guide's *Done means* line leaves the closing checks out.
+- **The Loop Report** lists the closing checks, what was decided or which earlier feature's answer was applied, and how many times they ran.
+- **Source.** Anthropic's verification post, already in the README's credits: its team runs the cheap checks first and keeps the heavy ones for before the change is committed.
+- **`SKILL.md` is unchanged.**
+- **No testbed run. Not exercised live:** the question and its answer, a gate run without its closing checks, a closing check that fails after a `CLEAN`, and an earlier feature's answer applied to a later run. `scripts/check-coherence.js` passes.
+
 ## 1.8.0 — 2026-12-13
 
 The implementer proves each behavior once, and the reviewer can have a surplus test removed. Until now every rule about tests pushed one way: the implementer had no limit, and the reviewer could only report a missing proof. On two projects built with the plugin, a feature of 9 to 11 acceptance criteria added 76 to 95 tests, 71 and 89 of them in the implementer's first pass; one project proved the same behavior in two or three layers, and the other opened a new test file per feature with the same ten or more module mocks declared again.
