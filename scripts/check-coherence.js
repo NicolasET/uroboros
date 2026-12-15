@@ -22,6 +22,9 @@ function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === '.git' || entry.name === 'node_modules') continue;
     const full = path.join(dir, entry.name);
+    // A folder with its own `.git` is another checkout — a linked worktree
+    // under `.claude/worktrees/` — and is checked from inside itself.
+    if (entry.isDirectory() && fs.existsSync(path.join(full, '.git'))) continue;
     if (entry.isDirectory()) out.push(...walk(full));
     else out.push(full);
   }

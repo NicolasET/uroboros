@@ -6,10 +6,12 @@
 // stops normally. Allows the stop (exit 0, no output) on ANY doubt — this
 // hook must never trap a session it cannot account for.
 //
-// A turn that ends while a subagent of the run is still working is a wait,
-// not a stop: the completion notification wakes the session. The stop input
-// lists what is in flight (`background_tasks`), so that turn end is allowed
-// and not counted as a relaunch. `stop_hook_active` is not read: the relaunch
+// A turn that ends while a subagent or a background command of the run is
+// still working is a wait, not a stop: its completion wakes the session. The
+// stop input lists what is in flight (`background_tasks`, each with a `type`),
+// so that turn end is allowed and not counted as a relaunch. Only `subagent`
+// and `shell` count: the orchestrator starts nothing else, and a task of
+// another type may never end. `stop_hook_active` is not read: the relaunch
 // cap below already bounds how often this hook blocks.
 
 'use strict';
@@ -22,8 +24,10 @@ function allow() {
   process.exit(0);
 }
 
-function isSubagent(task) {
-  return Boolean(task) && typeof task.type === 'string' && task.type.toLowerCase() === 'subagent';
+const WAIT_TYPES = new Set(['subagent', 'shell']);
+
+function isWait(task) {
+  return Boolean(task) && typeof task.type === 'string' && WAIT_TYPES.has(task.type.toLowerCase());
 }
 
 let raw = '';
@@ -78,9 +82,9 @@ process.stdin.on('end', () => {
     return;
   }
 
-  // A subagent in flight will wake the session with its report: allow the
-  // stop without spending a relaunch.
-  if (backgroundTasks && backgroundTasks.some(isSubagent)) {
+  // A subagent or a background command in flight will wake the session when
+  // it ends: allow the stop without spending a relaunch.
+  if (backgroundTasks && backgroundTasks.some(isWait)) {
     allow();
     return;
   }
@@ -107,7 +111,7 @@ process.stdin.on('end', () => {
   }
 
   const dir = typeof run.dir === 'string' && run.dir ? run.dir : '.uroboros';
-  const count = `relaunch ${run.relaunches}/${uncapped ? 'uncapped' : max}${backgroundTasks ? '; no subagent is running' : ''}`;
+  const count = `relaunch ${run.relaunches}/${uncapped ? 'uncapped' : max}${backgroundTasks ? '; no subagent or background command is running' : ''}`;
   const reason = isPrune
     ? `Uroboros prune "${run.feature || 'unknown'}" is still active (${count}). Read ${dir}/loop-state.md and ` +
       `.uroboros/active-run.json, then resume the prune per the uroboros ` +

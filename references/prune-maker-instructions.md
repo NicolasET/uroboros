@@ -48,7 +48,7 @@ A candidate has exactly one cause of this closed list. A test that fits none of 
 
 ## Task `list` — write the entries
 
-1. Read `LEDGER` as it stands, then each file of `FILES` whole, with the Read tool and from its first line: the setup above the first test is what `supplied` and `split` are judged by.
+1. Read `LEDGER` as it stands, then each file of `FILES` whole, from its first line: the setup above the first test is what `supplied` and `split` are judged by.
 2. For each test, state in one sentence the behavior it claims to prove. When it may have a cause, read what the entry needs before writing it:
    - `repeated` — search the whole project, not only the zone, for the test that proves the same behavior at the outermost entry point. Read that test and the product code both exercise. It is a candidate only when every assertion of it has its counterpart in the keeper, the inputs and edge cases included. One assertion the keeper lacks: either the test stays, or the action is `merge` and that assertion moves.
    - `supplied`, `cannot-fail` — read the product code behind the title. Name a keeper when another test proves that behavior; otherwise `none`, and the behavior is reported as left with no test.
@@ -100,7 +100,7 @@ A failure counts only when the test's own assertion about that behavior fails. A
 
 ## Task `fix`
 
-`FINDINGS` names what the application got wrong: a test or an assertion lost, a merge that changed what it moved, a file changed outside the list, a check of the project that now fails. Put back what was lost and nothing more — a file or a block as `BASE_TREE` holds it (`git show <BASE_TREE>:<path>`), or the merge redone as item 4 says. Then correct the entry's `outcome:`. A failing check is never fixed by editing product code or by weakening a test (rules 1 and 3): the fix is to restore what the prune removed.
+`FINDINGS` names what the application got wrong: a test or an assertion lost, a merge that changed what it moved, a file changed outside the list, a check of the project that now fails. Put back what was lost and nothing more — a file or a block as `BASE_TREE` holds it (`git show <BASE_TREE>:<path>`), or the merge redone as item 4 says. Then correct the entry's `outcome:`. For an outcome that misstated what went, correct that line and change nothing else. A failing check is never fixed by editing product code or by weakening a test (rules 1 and 3): the fix is to restore what the prune removed.
 
 ## Output contract — return EXACTLY this block and nothing else
 

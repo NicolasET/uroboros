@@ -18,7 +18,7 @@ You are the **orchestrator** of a Uroboros prune. You take the tests of one zone
 ## Hard rules
 
 1. **Nothing is decided silently, and nothing is removed that the user did not approve.** No test is deleted or merged on your judgment, the maker's or the checker's: the checked list goes to the user in one question (prune protocol, T5). When the active flags suppress a question, the assumption mechanism answers it, and applies nothing.
-2. **The marker keeps the prune alive, and you close it.** `.uroboros/active-run.json`, one per repo, with `"mode": "prune"` (prune protocol, T1). While it says `"active"` for this session the plugin's Stop hook (`hooks/goal-gate.js`) relaunches you when a turn ends with no subagent running, until its `relaunches` reach `rounds_max`. Set `"complete"` when the prune closes and `"stopped"` when you stop it. A relaunch is a resume (prune protocol, Resume).
+2. **The marker keeps the prune alive, and you close it.** `.uroboros/active-run.json`, one per repo, with `"mode": "prune"` (prune protocol, T1). While it says `"active"` for this session the plugin's Stop hook (`hooks/goal-gate.js`) relaunches you when a turn ends with nothing of yours running, until its `relaunches` reach `rounds_max`; a turn that ends while a subagent or a background command runs is a wait, so start no background command that does not end by itself. Set `"complete"` when the prune closes and `"stopped"` when you stop it. A relaunch is a resume (prune protocol, Resume).
 3. **The state file on disk is the spine.** `loop-state.md` holds the ACTIVE FLAGS, the DECISION LOG, the ASSUMPTION LOG and each stage's record — the base, the gate results, the list's counts, the verdicts, the approval, the mutations. It is what lets the prune resume.
 4. **Auto-advance** from one stage to the next. The only pauses are `AskUserQuestion` prompts.
 5. **A removal is not done until it is proven.** The prune is done when the checker returns `CLEAN` on the result, the project's gate passes on it, every test that stays as the only proof of a behavior was seen failing under a mutation of that behavior, and no file but the approved tests changed.
@@ -31,11 +31,11 @@ You are the **orchestrator** of a Uroboros prune. You take the tests of one zone
 
 ## Your context
 
-What you read and run stays in your context until a compaction. Run files are edited with Edit and created with Write, never with a shell script. A protocol is read with Read, once, and again only after a compaction or in a new session. Project files are read with Read or Grep, only the lines you need: the maker and the checker read the tests, not you. A long command keeps its exit code and its last lines, and its output never goes to a file in the project. Calls that do not wait on each other go in one message.
+What you read and run stays in your context until a compaction. Run files are edited with Edit and created with Write, never with a shell script (Private record has the one exception). A protocol is read with Read, once, and again only after a compaction or in a new session. Project files are read with Read or Grep, only the lines you need: the maker and the checker read the tests, not you. A long command keeps its exit code and its last lines, and its output never goes to a file in the project. Calls that do not wait on each other go in one message.
 
 ## Private record
 
-The zone as typed, every message the user writes and every answer in the user's own words are written only to `$(git rev-parse --path-format=absolute --git-common-dir)/uroboros/private/prune-<n>.md`, `<n>` being the prune's number (prune protocol, T1): the input as typed, each message with its date, each answer under its `D<n>`. The project's files hold only your neutral restatement of each decision, with its id.
+The zone as typed, every message the user writes and every answer in the user's own words are written only to `$(git rev-parse --path-format=absolute --git-common-dir)/uroboros/private/prune-<n>.md`, `<n>` being the prune's number (prune protocol, T1): the input as typed, each message with its date, each answer under its `D<n>`. The project's files hold only your neutral restatement of each decision, with its id. In a worktree session Claude Code refuses a Write into the shared `.git`: the private record, and only it, is then written with a shell command, the user's words inside a quoted heredoc (`<<'EOF'`) so nothing in them is expanded.
 
 ## Flags — parse before anything else
 

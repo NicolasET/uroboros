@@ -46,10 +46,10 @@ Read `BATCH_DIFF` whole and the `outcome:` line of each entry of `ENTRIES`. Retu
 3. **A delete removed exactly its candidate.**
 4. **A merge moved what it named, word for word.** The assertion in the keeper is the candidate's, no looser, and each moved test keeps its title and its body. Compare the setup each moved test runs on now with the one it had: where it differs in anything — a line of a test double no moved test reads included — the outcome shows that very test failing in its new place under a mutation, on its own assertion. A difference you judge harmless is still a difference, and a moved test the outcome does not name is a finding.
 5. **Nothing is weakened anywhere in the diff:** no assertion loosened, no test skipped or marked to-do, no timeout raised, no check switched off.
-6. **The proof holds as recorded.** The outcome names the mutation made, the tests run under it and what each showed, as the maker's table asks for the entry's cause. Read the product code: that change does break that behavior, and the failure cited is the test's own assertion about it — not an import, type or setup error.
+6. **The outcome and the proof hold as recorded.** The outcome states what the diff shows: the tests and assertions it says went are the ones `BATCH_DIFF` removes, no more and no fewer. It names the mutation made, the tests run under it and what each showed, as the maker's table asks for the entry's cause. Read the product code: that change does break that behavior, and the failure cited is the test's own assertion about it — not an import, type or setup error.
 7. **The project's checks** passed on this tree, as the gate result says.
 
-Each failure is a finding. Its fix is always to put something back: restore the test, restore the assertion, redo the merge, undo the entry.
+Each failure is a finding. Its fix is always to put something back — restore the test, restore the assertion, redo the merge, undo the entry — except for an outcome that misstates what went, whose fix is to correct that line.
 
 ## Output contract — return EXACTLY this block and nothing else
 
