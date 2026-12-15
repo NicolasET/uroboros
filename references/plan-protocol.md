@@ -18,7 +18,7 @@ The plan states the technical design at the level a reviewer can judge and an im
 - **Data** — each stored thing added or changed, with its source (`AC-<n>` or `D<n>`).
 - **Decisions** — each technical choice, the alternatives considered, and who chose: the user (`D<n>`), the record (cited), or the run.
 - **Risks** — integration failures, the security and privacy surface, performance cliffs; and each risky step with how it is retried or undone when it fails — one that cannot be undone is marked so.
-- **Work order** — two to five groups `G<n>`, each named by its outcome, with the `AC-<n>` it covers, how that outcome is checked (a command or a behavior to observe) and `after: G<k>` when it needs another group first. Every `AC-<n>` is in a group. `expects:` lists the files a group is expected to touch — for planning waves only; it binds no implementer.
+- **Work order** — two to five groups `G<n>`, each named by its outcome, with the `AC-<n>` and `GT<n>` it covers, how that outcome is checked (a command or a behavior to observe) and `after: G<k>` when it needs another group first. Every `AC-<n>` and every guarantee (`GT<n>`) is in a group. `expects:` lists the files a group is expected to touch — for planning waves only; it binds no implementer.
 - **How to run it** — the commands that start the product and exercise each group's outcome, each with the result it should show.
 
 The plan stands on its own: an implementer that has read only `goal.md` and `plan.md` can follow it.

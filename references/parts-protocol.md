@@ -18,7 +18,7 @@ After step 5 confirms, ask every model/effort choice not yet recorded — the pa
 - `PART: <slug> — <scope>`, `MAIN: <absolute path of this checkout>` and `BASE: <branch> @ <sha>` (the current HEAD). The draft holds none of the user's text (hard rule 9): P3 adds where the part reads it.
 - ACTIVE FLAGS, the `UROBOROS:` line, `LANGUAGE`, every model/effort choice, `EARLIER FEATURES`, `SURFACES`, `READERS`, the size, the type of work and the level.
 - Every `IDEA ITEMS` entry, each marked with the part that carries it: this part builds its own, and the reviewer reads the others as carried elsewhere.
-- Every DECISION LOG entry that applies to the part, under the id it has here; what is out of scope, the other parts among them.
+- Every DECISION LOG entry that applies to the part, under the id it has here, and the `GUARANTEES` and `BREAKERS` entries of the work the part builds; what is out of scope, the other parts among them.
 - `INTAKE: confirmed`. No `SESSION:` line: the part session writes its own.
 
 ## P3 — Starting a part session
