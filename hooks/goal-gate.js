@@ -13,12 +13,15 @@
 // and `shell` count: the orchestrator starts nothing else, and a task of
 // another type may never end. `stop_hook_active` is not read: the relaunch
 // cap below already bounds how often this hook blocks.
+//
+// The reason it gives is English and names the run's language, so the
+// relaunched orchestrator keeps writing to the user in it.
 
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
-const { markerPath: markerPathOf, readMarker } = require('./run-marker');
+const { markerPath: markerPathOf, readMarker, languageNote } = require('./run-marker');
 
 function allow() {
   process.exit(0);
@@ -128,6 +131,6 @@ process.stdin.on('end', () => {
       `"complete" in .uroboros/active-run.json; if you must stop (round cap ` +
       `exhausted, unrecoverable error), set status "stopped" and report to ` +
       `the user.`;
-  process.stdout.write(JSON.stringify({ decision: 'block', reason }));
+  process.stdout.write(JSON.stringify({ decision: 'block', reason: reason + languageNote(cwd, run) }));
   process.exit(0);
 });
