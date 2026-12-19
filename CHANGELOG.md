@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.1 — 2026-12-19
+
+Nothing in the plugin changes. The README did not say where the plugin was built and measured, nor what to expect anywhere else.
+
+- **README, Configuration: permission modes, and a run in the cloud.** `default` and `acceptEdits`, on your own machine, are where Uroboros was built and measured. For the rest the section gives what Claude Code's documentation says, each point with its link: in `auto` mode the writes into `.git` go to the classifier, which also blocks the git commands it presumes would discard uncommitted changes and goes back to asking after 3 blocks in a row or 20 in a session; a cloud session needs the plugin on the claude.ai account, and the documentation does not say whether a plugin's hooks run there.
+- **It states what is not known.** No run was made in `auto` mode or in the cloud: whether the classifier lets the snapshot commands and the private record through is not known, and without the hooks a run in the cloud stops at its first turn end and its rules are the prompt's alone. The section is a draft to correct once those two runs exist.
+- **Design notes** credit Anthropic's [Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/) for what 1.14.0 to 1.17.0 take from it.
+
 ## 1.17.0 — 2026-12-19
 
 The verifier found out by itself how to start the product: from the commands the run recorded, the plan's *How to run it*, or the project's own scripts. The project's owner often knows what a run can only guess — a service to start first, a seed to load, the port — and a project that keeps a `verify` skill has already written it down.
