@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0 — 2026-12-19
+
+This release and the eight after it come from reading the plugin against Anthropic's [Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/), one change per release. The first: since 0.11.0 an `--auto` run without `--rounds` had no round cap. A fold that kept opening new items could go on, round after round, with nobody watching, and its marker (`rounds_max: null`) let the Stop hook relaunch the session without end.
+
+- **An `--auto` run has a round cap.** Without `--rounds` it gets twice the size's cap per phase — 4 on a small run, 6 on the rest — because nobody is there to leave an item out. Exhausted, it does what an explicit `--rounds` already did under `--auto`: the goal and the plan advance with what was not verified recorded as an assumption marked `unverified`, and the build stops and reports. `--rounds=N` still replaces either cap. (`loop-protocol.md`, step D; `skills/run/SKILL.md`, The run, by size; README.)
+- **The marker always carries a cap (contract).** Intake writes `rounds_max` as a number and never `null`. `goal-gate.js` reads a `null` written by an earlier version as 6, the largest cap such a run gets now, so no marker keeps a session alive without end. A run started `--auto` on 1.13.0 or earlier and resumed on this version stops being relaunched after six.
+- **A review lists five minor cases at most (contract, additive).** The reviewer lists the five `weight: minor` findings a v1 is most likely to meet and gives the number of the others in a new `minor_omitted` line of `LOOP-REVIEW-FINDINGS`: each one listed costs a question, a fold and a check in the next round. The round records `MINOR NOT LISTED`, the minor-cases question says how many more the review saw, and the Loop Report lists them as cases nobody decided. No other weight has a limit.
+- **`tests/round-cap.test.js`**, the repo's first test file: the relaunch cap against sample markers, run with `node --test`. The `null` case fails on the hook as it was.
+- **No live run exercised this release.** `scripts/check-coherence.js` passes and the four tests pass. Not exercised: an `--auto` run that reaches its cap, a review that sees more than five minor cases.
+
 ## 1.13.0 — 2026-12-18
 
 The maintainer reported that a run now and then goes on in English with a Spanish speaker. 0.27.0 recorded the idea's language for the questions only: nothing said which language a summary, a notice or the Loop Report is written in, and the texts that reach the orchestrator at a relaunch or after a compaction — the Stop hook's reason, the skill Claude Code attaches again, the SessionStart hook's context — are English and did not name it. The cause was found by reading the plugin; no run reproduced the switch.

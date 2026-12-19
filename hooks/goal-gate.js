@@ -29,6 +29,9 @@ function allow() {
 
 const WAIT_TYPES = new Set(['subagent', 'shell']);
 
+// What `rounds_max: null` counts as (see below).
+const NULL_CAP = 6;
+
 function isWait(task) {
   return Boolean(task) && typeof task.type === 'string' && WAIT_TYPES.has(task.type.toLowerCase());
 }
@@ -92,13 +95,13 @@ process.stdin.on('end', () => {
     return;
   }
 
-  // rounds_max: null = uncapped (--auto without --rounds); the owning session
-  // relaunches until the orchestrator sets a terminal status. Missing or
-  // invalid = 3.
-  const uncapped = run.rounds_max === null;
-  const max = Number.isFinite(run.rounds_max) ? run.rounds_max : 3;
+  // rounds_max caps the relaunches, and every marker has a cap. Missing or
+  // invalid = 3. `null` is what an --auto run without --rounds wrote while it
+  // had no round cap: it reads as NULL_CAP, the largest cap such a run gets
+  // now (twice the size's 3), so no marker keeps a session alive without end.
+  const max = Number.isFinite(run.rounds_max) ? run.rounds_max : run.rounds_max === null ? NULL_CAP : 3;
   const relaunches = Number.isFinite(run.relaunches) ? run.relaunches : 0;
-  if (!uncapped && relaunches >= max) {
+  if (relaunches >= max) {
     allow();
     return;
   }
@@ -114,7 +117,7 @@ process.stdin.on('end', () => {
   }
 
   const dir = typeof run.dir === 'string' && run.dir ? run.dir : '.uroboros';
-  const count = `relaunch ${run.relaunches}/${uncapped ? 'uncapped' : max}${backgroundTasks ? '; no subagent or background command is running' : ''}`;
+  const count = `relaunch ${run.relaunches}/${max}${backgroundTasks ? '; no subagent or background command is running' : ''}`;
   const reason = isPrune
     ? `Uroboros prune "${run.feature || 'unknown'}" is still active (${count}). Read ${dir}/loop-state.md and ` +
       `.uroboros/active-run.json, then resume the prune per the uroboros ` +
