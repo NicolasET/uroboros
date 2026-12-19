@@ -1,6 +1,6 @@
 // The run marker, `.uroboros/active-run.json`, as the plugin's hooks read it —
-// one place, so the three hooks read it the same way — and the sentence two of
-// them add about the run's language. Node standard library only.
+// one place, so every hook reads it the same way — and the sentence they add
+// about the run's language. Node standard library only.
 
 'use strict';
 
@@ -10,6 +10,25 @@ const path = require('path');
 /** Where the marker of the repo at `cwd` lives. */
 function markerPath(cwd) {
   return path.join(cwd, '.uroboros', 'active-run.json');
+}
+
+/**
+ * The project a command at `cwd` works in, when it holds a run: the nearest
+ * folder, `cwd` or above it, with a marker or an intake draft — a command often
+ * runs from a subfolder (`cd packages/api && …`) — else the folder the session
+ * started in (`CLAUDE_PROJECT_DIR`) when that one holds one. null when neither does.
+ */
+function findRunRoot(cwd) {
+  const holdsRun = (dir) => fs.existsSync(markerPath(dir)) || fs.existsSync(path.join(dir, '.uroboros', 'intake.md'));
+  let dir = path.resolve(cwd);
+  for (;;) {
+    if (holdsRun(dir)) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  const started = process.env.CLAUDE_PROJECT_DIR;
+  return started && holdsRun(started) ? path.resolve(started) : null;
 }
 
 /**
@@ -53,4 +72,4 @@ function languageNote(cwd, run) {
   );
 }
 
-module.exports = { markerPath, readMarker, runLanguage, languageNote };
+module.exports = { markerPath, findRunRoot, readMarker, runLanguage, languageNote };

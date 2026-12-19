@@ -30,6 +30,15 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/no-recommended.js\""
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run-guard.js\""
+          }
+        ]
       }
     ]
   }

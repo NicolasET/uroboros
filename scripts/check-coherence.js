@@ -394,6 +394,18 @@ function checkHookSyntax() {
   return failures;
 }
 
+/** Every script `hooks/hooks.json` runs exists: a hook whose file is missing fails on every event it is registered for. */
+function checkHookCommands() {
+  const failures = [];
+  const config = read(path.join(ROOT, 'hooks', 'hooks.json'));
+  const scripts = [...config.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]+)/g)].map((m) => m[1]);
+  if (!scripts.length) return ['hooks/hooks.json names no script under ${CLAUDE_PLUGIN_ROOT} — the parser no longer matches it'];
+  for (const script of new Set(scripts)) {
+    if (!fs.existsSync(path.join(ROOT, script))) failures.push(`hooks/hooks.json runs ${script}, which does not exist`);
+  }
+  return failures;
+}
+
 /** The manifest version is the CHANGELOG's latest section. */
 function checkVersion() {
   const version = JSON.parse(read(path.join(ROOT, '.claude-plugin', 'plugin.json'))).version;
@@ -499,6 +511,7 @@ const CHECKS = [
   ['one surplus-test sentence in the role contracts that carry it', checkSurplusTestRule],
   ['JSON parses', checkJson],
   ['hooks pass node --check', checkHookSyntax],
+  ['hooks.json runs scripts that exist', checkHookCommands],
   ['plugin.json matches CHANGELOG', checkVersion],
   ['flags are documented', checkFlags],
   ['hooks know every marker mode', checkMarkerModes],
