@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.18.1 — 2026-12-19
+
+Wording only. An audit of the prompts under `skills/`, `references/` and `agents/` (Claude Code's `/doctor prompt-audit`) found no text written for older models — no pressure language, no reasoning scaffolds — and six places where a prompt contradicted another or named something the plugin no longer has.
+
+- **A run low on context no longer has a rule of its own.** `skills/run/SKILL.md` and `skills/prune/SKILL.md` told the orchestrator to finish the step, ask the user to run the command again and leave the marker `"active"`; hard rule 2 says a marker left `"active"` makes the Stop hook relaunch the session, which is a resume. The sentence is gone from both, and every stop under Failure handling now sets `"stopped"`, with no exception. `skills/run/SKILL.md` is 14,286 bytes.
+- **`--goal` says what it does today**: accepted and ignored, with no effect. The row described it by what the flag selected before 1.0.0.
+- **The reviewer instructions no longer name "the executor"**, a role that does not exist; the two mentions say what they meant, the reasoning behind an artifact and a line chosen by the run.
+- **The implement protocol gives the rule's real reason.** The orchestrator never edits code by hand so that every line of the feature's code is written by the implementer and judged by the checkers — not because the implementer is "the strong maker": Recommended choices marks Sonnet for it at three levels.
+- **The implement protocol no longer cites a dated measurement.** Why there are no waves without `--parallel` stays, and the figure stays where the user reads it, in the README's flags.
+- **The question protocol no longer cites AGENTS.md**, which in a user's project is that project's own file. The rule it tagged is complete in the same sentence.
+- **Left as they are, and reported to the maintainer:** the reviewer agent's description, which opens with "only by `/uroboros:run`" and ends with a prune; the Sonnet 5.5 guide's lines on finishing the task and verifying, which its source scopes to low and medium effort and the guide applies at every effort; and the Opus 5.5 guide's claim that asking for the reasoning can reroute a request to an older model.
+- **No live run exercised this release.** `scripts/check-coherence.js` and `node --test` pass. The audit ran no prompt, so what each change does in a run was not measured.
+
 ## 1.18.0 — 2026-12-19
 
 One failure no rule covered: a criterion's test was written after the code, by the dispatch that wrote the code. A test written that way tends to assert what the code does instead of what was asked, and the implementer could change it whenever it failed.

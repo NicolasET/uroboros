@@ -59,7 +59,7 @@ Leading `--` tokens in `$ARGUMENTS` are flags; everything after them is the idea
 | `--reviewer=`, `--implementer=`, `--refuter=`, `--verifier=` `<model>:<effort>` | That role's model/effort for the whole run. Skips its question; record the choice as user-given. |
 | `--rounds=N` | Max review rounds per phase (defaults and `--auto` behavior: step D); the marker's `rounds_max`. |
 | `--parallel=N` | The first build round runs in waves of at most N implementers at a time (implement protocol, Waves). |
-| `--goal` | Accepted and ignored: every run is what `--goal` selected before 1.0.0. Say so in one line when it is passed. |
+| `--goal` | Accepted and ignored: it has no effect. Say so in one line when it is passed. |
 
 `--part=<path>` is passed by the plugin to a part's session (parts protocol, P4), never typed. `--auto` subsumes `--only-business`; if both are given, `--auto` wins.
 
@@ -97,11 +97,10 @@ Intake classifies the idea as *small*, *medium*, *large* or *very large* (intake
 
 ## Failure handling
 
-- Every stop below but the last sets the marker's `status` to `"stopped"`.
+- Every stop below sets the marker's `status` to `"stopped"`.
 - If a step errors and cannot go on, stop, record the failure point in the state file, report where it failed and why, and leave the artifacts as they are.
 - If the gate, or a verification scenario or probe, cannot pass within the rounds step D allows beyond the cap, stop, record it, and hand the failing output to the user — never paper over a red gate.
 - A **Stop when** condition of `goal.md` that an implementer reports (`stop_reached`) stops the run in every mode, never resolved by assumption: record it and report the condition and what showed it.
-- If context is running low, finish the current step cleanly, write the state, and tell the user to run `/uroboros:run` again: the resume check picks up from the recorded point. The marker stays `"active"`.
 
 ## Reference files
 

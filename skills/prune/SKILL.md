@@ -57,7 +57,7 @@ Leading `--` tokens in `$ARGUMENTS` are flags; everything after them is the zone
 
 ## Failure handling
 
-Every stop sets the marker's `status` to `"stopped"`. If a step errors and cannot go on, record the failure point in the state file, report where it failed and why, and leave every file as it is — the user can restore any test from the recorded `BASE TREE`. If the gate or the checker's result cannot pass within the fix rounds, stop and hand the failing output to the user: never paper over a red gate, and never restore a removed test silently to turn it green. If context is running low, finish the current step, write the state and tell the user to run `/uroboros:prune` again.
+Every stop sets the marker's `status` to `"stopped"`. If a step errors and cannot go on, record the failure point in the state file, report where it failed and why, and leave every file as it is — the user can restore any test from the recorded `BASE TREE`. If the gate or the checker's result cannot pass within the fix rounds, stop and hand the failing output to the user: never paper over a red gate, and never restore a removed test silently to turn it green.
 
 ## Reference files
 
