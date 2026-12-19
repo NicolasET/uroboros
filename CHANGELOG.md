@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.15.0 — 2026-12-19
+
+The orchestrator sets the marker to `"complete"` itself, and a prompt that asks for the review, the gate and the verification does not make them run: until now nothing but the prompt stood between a run and a close with one of them missing, or with code changed after the last one that judged it.
+
+- **The closing record opens with three lines.** `CLOSE REVIEW: CLEAN on tree <id>`, `CLOSE GATE: <green | no gate> on tree <id>` and `CLOSE VERIFICATION: passed on tree <id>`, each naming the snapshot its step ran on (`unavailable` without snapshots; `passed, <n> scenarios not verified, on tree <id>` when scenarios stayed `not-run`). The orchestrator writes them before it sets the marker to `"complete"`, and a line is written only for a step that ran with that result. (`loop-protocol.md`, Closing the run.)
+- **The Stop hook checks the record before the run closes.** `goal-gate.js` no longer lets a session stop on `"complete"` alone: the new `hooks/close-check.js` reads the record, once per record. A missing line, a gate passed on another tree than the review's, or a project file modified or deleted since the verification's tree holds the close back and says what it found — three times at most, and the third reason tells the orchestrator to say plainly what the run closes without. Files the run writes under `.uroboros/` and files the verification created do not count.
+- **On doubt the close goes on.** No state file, no git, snapshots unavailable, or a tree git no longer has: the session stops as before. A prune's close is not checked. A run that last ran on a version earlier than this one — the last version on its `UROBOROS:` line — wrote no record and is not checked either, so a session resumed after the update is not held back for lines nobody asked it to write.
+- **What it does not do.** It reads a record and compares trees. It does not run the project's checks, and an orchestrator can still write a line that is not true; what it catches is a step left out and code changed after the last step that judged it.
+- **The marker gains two fields (contract, additive).** `close_checked` and `close_blocks`, both written by the hook. A run reopened after its report sets `close_blocks` back to 0 (`implement-protocol.md`, After the run closes).
+- **`tests/close-check.test.js`**: 13 tests against temporary git projects, the user's index and refs left as they were among them.
+- **No live run exercised this release.** `scripts/check-coherence.js` passes and `node --test` passes 17. Not exercised: a real close going through the hook, and whether an orchestrator held back sets the marker to `"active"` and runs what is missing.
+
 ## 1.14.0 — 2026-12-19
 
 This release and the eight after it come from reading the plugin against Anthropic's [Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/), one change per release. The first: since 0.11.0 an `--auto` run without `--rounds` had no round cap. A fold that kept opening new items could go on, round after round, with nobody watching, and its marker (`rounds_max: null`) let the Stop hook relaunch the session without end.

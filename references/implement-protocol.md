@@ -70,7 +70,7 @@ When the resume check picks up a run whose build rounds had already started (cod
 
 A change the user asks for in this session after the Final report — a fix, an adjustment, one more thing — is never made by hand: the feature's code is written by the implementer and judged by the checkers, as before. Treat the request as a resume:
 
-1. Write the message to the private record (hard rule 9), set the marker back to `"active"` with `relaunches` at 0, and check stale results (loop protocol) and base drift (step A, item 2), since the user may have edited or committed since the report.
+1. Write the message to the private record (hard rule 9), set the marker back to `"active"` with `relaunches` and `close_blocks` at 0, and check stale results (loop protocol) and base drift (step A, item 2), since the user may have edited or committed since the report.
 2. Fold what the message changes into the artifacts as step D does. A change to a recorded decision is asked first (question protocol, The user's messages); a new thing it asks for is a new `I<n>`, once the question of the loop protocol's *A criterion that appears mid-run* confirms it.
 3. Reopen the build rounds: the implementer, the gate, a review of that fold (`FOLDS`, `FOLD_DIFF`) and verification. Round numbers go on from the last one; the round cap counts from one.
 4. Close again (loop protocol, Closing the run) and produce the Loop Report again, updated.

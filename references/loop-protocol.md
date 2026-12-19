@@ -145,4 +145,14 @@ GIT_INDEX_FILE="$idx" git add -A && GIT_INDEX_FILE="$idx" git write-tree
 
 ## Closing the run
 
-When verification passes, set the marker's `status` to `"complete"`, write the closing record in `loop-state.md`, write the project notes, the glossary and the model record's closing lines (intake protocol, Project records), then read `${CLAUDE_PLUGIN_ROOT}/references/loop-report.md` and produce the Loop Report it specifies. A run whose state file holds `PARTS` first waits for them (parts protocol, P5). Do not commit anything. A change the user asks for in this session after the report reopens the loop (implement protocol, After the run closes).
+When verification passes, write the closing record in `loop-state.md`, and only then set the marker's `status` to `"complete"`. The record opens with three lines, each naming the snapshot its step ran on (Stale results; `unavailable` without snapshots):
+
+```
+CLOSE REVIEW: CLEAN on tree <the tree the last review returned CLEAN for>
+CLOSE GATE: <green | no gate> on tree <the tree the gate last passed on, its closing checks included; with no gate, the review's>
+CLOSE VERIFICATION: passed on tree <the tree taken before the last verification (verify protocol, V1)>
+```
+
+`green` is the gate of step A2, the checks it leaves out left out; with scenarios left `not-run` (verify protocol, V4) the third line reads `passed, <n> scenarios not verified, on tree <id>`. A line is written only for a step that ran with that result. A prompt that asks for a step does not make it run, so the Stop hook reads the record before the session stops (`hooks/close-check.js`): a missing line, a gate passed on another tree than the review's, or a project file modified or deleted since the verification's tree holds the close back and says what it found — at most three times, counted in the marker's `close_blocks`. A run closed again (implement protocol, After the run closes) writes the three lines again.
+
+Then write the project notes, the glossary and the model record's closing lines (intake protocol, Project records), then read `${CLAUDE_PLUGIN_ROOT}/references/loop-report.md` and produce the Loop Report it specifies. A run whose state file holds `PARTS` first waits for them (parts protocol, P5). Do not commit anything. A change the user asks for in this session after the report reopens the loop (implement protocol, After the run closes).

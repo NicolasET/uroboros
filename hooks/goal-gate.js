@@ -14,6 +14,12 @@
 // another type may never end. `stop_hook_active` is not read: the relaunch
 // cap below already bounds how often this hook blocks.
 //
+// A run the orchestrator marked "complete" is checked once before the session
+// stops: its closing record must hold (hooks/close-check.js). A close that does
+// not is held back, at most CLOSE_BLOCKS times, with what is missing; the hook
+// then lets it go, and the last reason tells the orchestrator to say so to the
+// user. A prune's close is not checked.
+//
 // The reason it gives is English and names the run's language, so the
 // relaunched orchestrator keeps writing to the user in it.
 
@@ -22,6 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const { markerPath: markerPathOf, readMarker, languageNote } = require('./run-marker');
+const { closeProblems, recordKey } = require('./close-check');
 
 function allow() {
   process.exit(0);
@@ -31,6 +38,9 @@ const WAIT_TYPES = new Set(['subagent', 'shell']);
 
 // What `rounds_max: null` counts as (see below).
 const NULL_CAP = 6;
+
+// How many times a close whose record does not check out is held back.
+const CLOSE_BLOCKS = 3;
 
 function isWait(task) {
   return Boolean(task) && typeof task.type === 'string' && WAIT_TYPES.has(task.type.toLowerCase());
@@ -64,7 +74,7 @@ process.stdin.on('end', () => {
     return;
   }
 
-  if (!run || run.status !== 'active') {
+  if (!run || (run.status !== 'active' && run.status !== 'complete')) {
     allow();
     return;
   }
@@ -92,6 +102,42 @@ process.stdin.on('end', () => {
   // it ends: allow the stop without spending a relaunch.
   if (backgroundTasks && backgroundTasks.some(isWait)) {
     allow();
+    return;
+  }
+
+  if (run.status === 'complete') {
+    // The close of a run, checked once per closing record. Any doubt — a
+    // prune, no state file, no git, a marker that cannot be written — allows it.
+    const key = isRun ? recordKey(cwd, run) : '';
+    const blocks = Number.isFinite(run.close_blocks) ? run.close_blocks : 0;
+    if (!isRun || (key && run.close_checked === key) || blocks >= CLOSE_BLOCKS) {
+      allow();
+      return;
+    }
+    const problems = closeProblems(cwd, run);
+    if (problems.length) run.close_blocks = blocks + 1;
+    else if (key) run.close_checked = key;
+    try {
+      fs.writeFileSync(markerPath, JSON.stringify(run, null, 2) + '\n');
+    } catch (_) {
+      allow();
+      return;
+    }
+    if (!problems.length) {
+      allow();
+      return;
+    }
+    const closeReason =
+      `Uroboros run "${run.feature || 'unknown'}" is marked "complete", but its closing record does not check out ` +
+      `(check ${run.close_blocks}/${CLOSE_BLOCKS}): ${problems.join('; ')}. A run closes on what the gate, the review and the ` +
+      `verification saw of the tree as it is now. Set the marker's status back to "active", run what is missing or stale ` +
+      `(loop protocol, Stale results) and close again — or, if the run cannot get there, set "stopped" and report to the user. ` +
+      `Never write a line of the record for a step that did not run with that result.` +
+      (run.close_blocks >= CLOSE_BLOCKS
+        ? ` This is the last time the close is held back: if the run closes as it is, tell the user plainly what it closes without.`
+        : '');
+    process.stdout.write(JSON.stringify({ decision: 'block', reason: closeReason + languageNote(cwd, run) }));
+    process.exit(0);
     return;
   }
 
@@ -130,8 +176,8 @@ process.stdin.on('end', () => {
       `(${count}). Read ${dir}/loop-state.md and ` +
       `.uroboros/active-run.json, then resume the run per the uroboros ` +
       `run skill (skills/run/SKILL.md, Phase −1). When the goal is met ` +
-      `(reviewer CLEAN with evidence + green gate + verification passed) set status ` +
-      `"complete" in .uroboros/active-run.json; if you must stop (round cap ` +
+      `(reviewer CLEAN with evidence + green gate + verification passed) write the closing ` +
+      `record and set status "complete" in .uroboros/active-run.json (loop protocol, Closing the run); if you must stop (round cap ` +
       `exhausted, unrecoverable error), set status "stopped" and report to ` +
       `the user.`;
   process.stdout.write(JSON.stringify({ decision: 'block', reason: reason + languageNote(cwd, run) }));
