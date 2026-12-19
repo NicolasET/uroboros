@@ -266,3 +266,33 @@ test('a prune\'s maker writes its ledger and nothing else under .uroboros/', () 
   assert.notEqual(guard(root, edit(root, '.uroboros/prune-1/loop-state.md'), maker), '');
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('refuses a subagent\'s edit of a frozen acceptance test, and nothing else for it', () => {
+  const frozen = ['tests/acceptance/export.test.js', '.\\tests\\Acceptance\\Import.test.js'];
+  const root = project({ marker: { frozen }, files: ['src/app.js', 'tests/acceptance/export.test.js', 'tests/acceptance/import.test.js', 'tests/unit/app.test.js'] });
+  const implementer = { agent: 'uroboros:uroboros-implementer' };
+  assert.match(guard(root, edit(root, 'tests/acceptance/export.test.js'), implementer), /acceptance tests: written before the code/);
+  assert.match(guard(root, edit(root, 'tests/acceptance/import.test.js'), implementer), /tests\/acceptance\/import\.test\.js was not changed/);
+  assert.notEqual(guard(root, { tool_name: 'Write', tool_input: { file_path: path.join(root, 'tests/acceptance/export.test.js'), content: 'x' } }, implementer), '');
+  assert.notEqual(guard(root, edit(root, 'tests/acceptance/export.test.js'), { ...implementer, cwd: path.join(root, 'src') }), '');
+  // The tests the project already had, and the code, stay the implementer's.
+  for (const rel of ['tests/unit/app.test.js', 'src/app.js', 'tests/acceptance/new.test.js']) {
+    assert.equal(guard(root, edit(root, rel), implementer), '', rel);
+  }
+  // The orchestrator is not a subagent; another session's agent is not this run's.
+  assert.equal(guard(root, edit(root, 'tests/acceptance/export.test.js')), '');
+  assert.equal(guard(root, edit(root, 'tests/acceptance/export.test.js'), { session: 'another', agent: 'Explore' }), '');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('an emptied or unreadable frozen list freezes nothing: the tests\' author edits them', () => {
+  for (const frozen of [[], 'tests/acceptance/export.test.js', null, [7, '', {}]]) {
+    const root = project({ marker: { frozen }, files: ['tests/acceptance/export.test.js'] });
+    assert.equal(guard(root, edit(root, 'tests/acceptance/export.test.js'), { agent: 'uroboros-implementer' }), '', JSON.stringify(frozen));
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  // A closed run guards nothing: the tests are the user's again.
+  const closed = project({ marker: { status: 'complete', frozen: ['tests/acceptance/export.test.js'] }, files: ['tests/acceptance/export.test.js'] });
+  assert.equal(guard(closed, edit(closed, 'tests/acceptance/export.test.js'), { agent: 'uroboros-implementer' }), '');
+  fs.rmSync(closed, { recursive: true, force: true });
+});

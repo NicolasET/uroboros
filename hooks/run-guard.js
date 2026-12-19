@@ -13,7 +13,11 @@
 //     clean, stash, checkout of paths or with force, switch with force);
 //   - a subagent's edit of a file under `.uroboros/` — the goal, the plan, the
 //     state file, the marker: what judges the work changes only through the
-//     orchestrator. A prune's maker still writes its ledger.
+//     orchestrator. A prune's maker still writes its ledger;
+//   - a subagent's edit of a file the marker lists as `frozen` — a run's
+//     acceptance tests, written before the code so that they do not follow it
+//     (implement protocol, Acceptance tests). The orchestrator empties the list
+//     while their author works.
 //
 // It reads the command's text, so it is a guard against a slip, not a security
 // boundary: an alias, a script or another tool that discards work passes. The
@@ -249,6 +253,10 @@ const REASONS = {
     `Uroboros: ${shown} was not changed. The files under .uroboros/ — the goal, the plan, the state file, the marker — say what done is ` +
     `and how it is judged, and change only through the orchestrator. A mismatch that decides nothing goes in your report's notes; one ` +
     `that needs a decision is blocked_on.`,
+  frozen: (shown) =>
+    `Uroboros: ${shown} was not changed. It is one of the run's acceptance tests: written before the code, by another dispatch, so ` +
+    `that the tests do not follow the code. Build the behavior that makes it pass. If the test itself is wrong — it asserts what ` +
+    `goal.md does not state — leave its criterion in tasks_remaining and say what is wrong in notes; its author changes it.`,
 };
 
 // ---------------------------------------------------------------- whose call this is
@@ -290,9 +298,23 @@ function owned(input) {
 function relativeTarget(input, root) {
   const given = input.tool_input.file_path || input.tool_input.notebook_path;
   if (typeof given !== 'string' || !given) return '';
-  const target = path.resolve(root, given);
+  const target = path.resolve(root, nativePath(given));
   const relative = path.relative(root, target).split(path.sep).join('/').replace(/\\/g, '/');
   return relative && !relative.startsWith('..') && !path.isAbsolute(relative) ? relative : '';
+}
+
+/**
+ * Whether `target` is one of the files the marker lists as frozen. Compared without case, since Windows and macOS do not tell
+ * `Tests/` from `tests/`; a list that is not an array of paths freezes nothing.
+ */
+function isFrozen(target, run) {
+  if (!Array.isArray(run.frozen)) return false;
+  const wanted = target.toLowerCase();
+  return run.frozen.some((entry) => {
+    if (typeof entry !== 'string' || !entry) return false;
+    const listed = entry.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '').toLowerCase();
+    return listed === wanted;
+  });
 }
 
 function deny(reason) {
@@ -369,6 +391,14 @@ process.stdin.on('end', () => {
     return;
   }
   const target = relativeTarget(input, mine.root);
+  if (!target) {
+    quiet();
+    return;
+  }
+  if (isFrozen(target, mine.run)) {
+    deny(REASONS.frozen(target));
+    return;
+  }
   if (!/^\.uroboros(\/|$)/i.test(target)) {
     quiet();
     return;

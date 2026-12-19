@@ -90,7 +90,7 @@ Intake classifies the idea as *small*, *medium*, *large* or *very large* (intake
 | Branch, state file, marker | intake, last section | yes | yes | yes | yes |
 | Review of `goal.md` before any code | loop | no — judged with the code | yes | yes | yes |
 | `plan.md` and its review | plan | no | no | yes | yes |
-| Build rounds: implementer → gate → reviewer → fold | implement, loop | yes | yes | yes | yes, the first group by group |
+| Build rounds: acceptance tests → implementer → gate → reviewer → fold | implement, loop | yes | yes | yes | yes, the first group by group |
 | Verification: the product, used | verify | yes | yes | yes | yes |
 | Final report | loop-report | yes | yes | yes | yes |
 | Round cap per phase (step D); under `--auto`, twice it | loop | 2 | 3 | 3 | 3 |
@@ -120,4 +120,4 @@ Each is under the plugin root, in `references/`.
 | `parts-protocol.md` | when intake splits the idea, on `--part=`, when the state holds `PARTS` |
 | `loop-report.md` | at the final report |
 | `model-guides/<family>-<version>.md` | when a role's model is settled |
-| `reviewer-instructions.md`, `refuter-instructions.md`, `implementer-instructions.md`, `verifier-instructions.md` | by each subagent, from its `INSTRUCTIONS:` line; by you for the Contract check |
+| `reviewer-`, `refuter-`, `acceptance-`, `implementer-` and `verifier-instructions.md` | by each subagent, from its `INSTRUCTIONS:` line; by you for the Contract check |

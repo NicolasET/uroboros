@@ -1,6 +1,6 @@
 ---
 name: uroboros-implementer
-description: Uroboros implementer (the maker). Dispatched only by /uroboros:run for the build rounds and by /uroboros:prune to list and remove surplus tests, with the model and effort the user chose; not for use outside a uroboros run or prune. Writes the code for an approved feature and returns an IMPLEMENTER-REPORT, or in a prune a PRUNE-MAKER-REPORT; reports ambiguities instead of guessing.
+description: Uroboros implementer (the maker). Dispatched only by /uroboros:run for the build rounds and the acceptance tests written before them, and by /uroboros:prune to list and remove surplus tests, with the model and effort the user chose; not for use outside a uroboros run or prune. Writes the code for an approved feature and returns an IMPLEMENTER-REPORT, an ACCEPTANCE-REPORT when it writes the tests that come before the code, or in a prune a PRUNE-MAKER-REPORT; reports ambiguities instead of guessing.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: opus
 effort: medium

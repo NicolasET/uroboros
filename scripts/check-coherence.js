@@ -11,7 +11,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const REPORT_NAMES = ['LOOP-REVIEW-FINDINGS', 'LOOP-REFUTER-RESULTS', 'IMPLEMENTER-REPORT', 'VERIFIER-REPORT', 'PRUNE-MAKER-REPORT', 'PRUNE-CHECKER-REPORT'];
+const REPORT_NAMES = ['LOOP-REVIEW-FINDINGS', 'LOOP-REFUTER-RESULTS', 'IMPLEMENTER-REPORT', 'ACCEPTANCE-REPORT', 'VERIFIER-REPORT', 'PRUNE-MAKER-REPORT', 'PRUNE-CHECKER-REPORT'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const ROLES = ['reviewer', 'implementer', 'verifier'];
 

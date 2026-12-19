@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.18.0 — 2026-12-19
+
+One failure no rule covered: a criterion's test was written after the code, by the dispatch that wrote the code. A test written that way tends to assert what the code does instead of what was asked, and the implementer could change it whenever it failed.
+
+- **Acceptance tests are written before the code, on every size.** Before the first implementer dispatch, a separate dispatch of the implementer agent writes one test per acceptance criterion and guarantee, at the outermost entry point, in new files of their own, and sees each one fail. It builds nothing. It runs on the implementer's model and effort, on small runs too. (`references/acceptance-instructions.md`, a new role file with its `ACCEPTANCE-REPORT` contract; `implement-protocol.md`, Acceptance tests.)
+- **The implementer builds against them and cannot edit them.** The test files join `JUDGING SOURCES`, and the marker gains `frozen` (contract, additive), the list of those files: `hooks/run-guard.js` refuses a subagent's edit of one. A test changes only through its author — a fold that changes what its criterion states, a criterion added mid-run or after the close, a `proof` finding located in the test, a test the implementer reports as wrong — with `frozen` emptied for that dispatch, since the author runs as the same agent. The second time the same test comes back, the user is asked whether to keep it or remove it.
+- **What gets none.** A project with no test command: no runner is ever installed to have them, and the reviewer and the verifier judge every criterion as before. A criterion no test can drive is listed as untested and left to the verifier. A test may not assert an outcome nobody decided: that is `blocked_on`, asked like any other.
+- **The reviewer judges each acceptance test against its criterion**, and the Loop Report lists them. Implementer items 6 and 10 no longer ask for a test at the entry point of a criterion that already has an acceptance test.
+- **`skills/run/SKILL.md` stays under the limit** (14,538 bytes). The README, AGENTS.md, CONTRIBUTING.md and the implementer agent's description follow.
+- **`tests/run-guard.test.js`**: 2 more tests (17), for the frozen files.
+- **No live run exercised this release, and it changes every run.** `scripts/check-coherence.js` passes and `node --test` passes 51. No acceptance dispatch has been made: not seen are a test written and failing before the code, an implementer refused at a frozen file, a test sent back to its author, and a project with no test command. The cost the extra dispatch adds — one more on every size, small included — was not measured. Nobody reads the tests before the code is built: the reviewer judges them in the round's review.
+
 ## 1.17.1 — 2026-12-19
 
 Nothing in the plugin changes. The README did not say where the plugin was built and measured, nor what to expect anywhere else.
