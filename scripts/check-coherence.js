@@ -464,6 +464,27 @@ function checkLanguageOrder() {
   return failures;
 }
 
+// Tokens per byte of `skills/run/SKILL.md`, as the maintainer counted it with the models' tokenizer: 4,917 tokens in 14,333 bytes
+// (CHANGELOG 1.3.0) and 4,985 in 14,518 (1.7.2). The larger of the two, so the estimate errs toward failing.
+const TOKENS_PER_BYTE = 4985 / 14518;
+
+/**
+ * Each `SKILL.md` fits the limit AGENTS.md gives ("stays under <n> tokens"): Claude Code keeps only that much of a skill after a
+ * compaction, so what is past it is lost when the orchestrator needs it most. An estimate by size; the tokenizer has the last word.
+ */
+function checkSkillSize() {
+  const limit = /stays under ([\d,]+) tokens/.exec(read(path.join(ROOT, 'AGENTS.md')));
+  if (!limit) return ['AGENTS.md does not give the size a SKILL.md stays under ("stays under <n> tokens")'];
+  const max = Number(limit[1].replace(/,/g, ''));
+  const failures = [];
+  for (const file of skillFiles()) {
+    const bytes = fs.statSync(path.join(ROOT, file)).size;
+    const tokens = Math.ceil(bytes * TOKENS_PER_BYTE);
+    if (tokens >= max) failures.push(`${file} is ${bytes} bytes, about ${tokens} tokens; AGENTS.md keeps a SKILL.md under ${max} — move what one stage needs to its protocol`);
+  }
+  return failures;
+}
+
 // ---------------------------------------------------------------- main
 
 const CHECKS = [
@@ -482,6 +503,7 @@ const CHECKS = [
   ['flags are documented', checkFlags],
   ['hooks know every marker mode', checkMarkerModes],
   ['one LANGUAGE order in every skill', checkLanguageOrder],
+  ['each SKILL.md fits what is kept after a compaction', checkSkillSize],
 ];
 
 let failed = 0;

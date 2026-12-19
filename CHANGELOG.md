@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.1 — 2026-12-19
+
+`skills/run/SKILL.md` had grown past what Claude Code keeps of a skill after a compaction. It was 16,188 bytes at 1.13.0; by the two counts the maintainer made with the models' tokenizer (4,917 tokens in 14,333 bytes at 1.3.0, 4,985 in 14,518 at 1.7.1) that is about 5,560 tokens, against a limit of 5,000. The end of the file — Failure handling and the table of reference files — was past the limit, lost when the orchestrator needs it most.
+
+- **`skills/run/SKILL.md` is back under 5,000 tokens.** It is 14,544 bytes, about 4,994 tokens by the same proportion — an estimate, not a count with the tokenizer. No rule was dropped: each cut either moved to the protocol that uses it or was already defined where the sentence pointed.
+- **Moved to the question protocol, wording kept:** the Assumption mechanism, now its own section there (`SKILL.md` keeps its name, what it is and the pointer), and how the private record is written in a worktree session.
+- **Hard rules that pointed and also repeated.** Rule 2 says what the orchestrator does about the Stop hook, not how the hook works. Rule 5 names the exceptions by their marks; each is defined where it is decided. Rule 6 loses the sentence on the final report, which the Loop Report defines. Rule 8 points to the question protocol, which holds the rule on ids and earlier answers. Phase −1 states the resume once, and the `--parallel`, `--rounds` and resume-protocol cells keep their pointer and drop what the protocol they point to says.
+- **`scripts/check-coherence.js` keeps it there.** A new check estimates each `SKILL.md` from its size, at the larger of the two measured tokens per byte, against the limit AGENTS.md gives. It fails on 1.13.0's file.
+- **No live run exercised this release.** `scripts/check-coherence.js` passes. Not exercised: a run on the shorter file, and a compaction that keeps its last sections.
+
 ## 1.15.0 — 2026-12-19
 
 The orchestrator sets the marker to `"complete"` itself, and a prompt that asks for the review, the gate and the verification does not make them run: until now nothing but the prompt stood between a run and a close with one of them missing, or with code changed after the last one that judged it.

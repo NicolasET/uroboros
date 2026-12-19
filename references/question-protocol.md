@@ -34,6 +34,10 @@ Every question you ask — at intake, when relaying findings/risks or `BLOCKED` 
 
 The DECISION LOG and the Loop Report follow the same convention: plain description first, id as a trailing tag.
 
+## Assumption mechanism — when a mode suppresses a question
+
+When the active mode suppresses a question (`--auto`, or `--only-business` for a technical one), you still never guess silently. Instead: (1) choose the most conservative resolution — smaller scope, no new user-visible behavior beyond the idea, reversible over irreversible — except that a guarantee is kept, not narrowed (intake protocol, step 4); (2) record it as `A<n>` in the DECISION LOG and in the state file under `ASSUMPTION LOG` with a one-line rationale; (3) mark it in the artifact where the decision lands, as `(assumed — A<n>)`; (4) carry the full assumption ledger into the Loop Report for the user to audit. The model/effort choices are never suppressed this way. A suppressed question that is not recorded as an assumption is a defect, and B will flag it.
+
 ## Earlier features — what the user already decided
 
 Every feature this project ran before holds decisions the user made. A run never asks them again — and never lets one answer a point this run changes.
@@ -45,7 +49,7 @@ Every feature this project ran before holds decisions the user made. A run never
 
 ## The private record — what it holds
 
-The private record (hard rule 9) holds `IDEA` (the user's text in full as typed, never a pointer, summary or translation; text it only points at — a card, a file — is copied in with its source), `IDEA ITEMS` (each `I<n>` with the user's words for it, quoted), `USER MESSAGES` (each with its date) and `ANSWERS` (each `D<n>` with the answer as given). Without git, or when this session is not allowed to write inside `.git` (Claude Code protects that folder in some permission modes) — the shell command a worktree session writes it with included (SKILL.md, Private record) — it lives in the system temp folder, and the intake draft — later `loop-state.md` — says so and why. On a clone that lacks an earlier feature's private record, that feature's restated decisions are the record.
+The private record (hard rule 9) holds `IDEA` (the user's text in full as typed, never a pointer, summary or translation; text it only points at — a card, a file — is copied in with its source), `IDEA ITEMS` (each `I<n>` with the user's words for it, quoted), `USER MESSAGES` (each with its date) and `ANSWERS` (each `D<n>` with the answer as given). **In a worktree session** Claude Code refuses a Write into the shared `.git`, where the record lives so that every worktree reads the same file. The private record, and only it, is then written with a shell command, the user's words inside a quoted heredoc (`<<'EOF'`) so nothing in them is expanded — the one exception to how run files are written (SKILL.md, Your context). Without git, or when this session is not allowed to write inside `.git` (Claude Code protects that folder in some permission modes) — that shell command included — it lives in the system temp folder, and the intake draft — later `loop-state.md` — says so and why. On a clone that lacks an earlier feature's private record, that feature's restated decisions are the record.
 
 ## The user's messages
 
