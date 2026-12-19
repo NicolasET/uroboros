@@ -69,7 +69,7 @@ Each is under the plugin root, in `references/`.
 | `question-protocol.md` | at every start, before anything is asked |
 | `model-protocol.md` | at every start: the model and effort questions, how a choice is dispatched, the Model check and the Contract check |
 | `intake-protocol.md` | at every start, its *Project records* section only: the project notes and the glossary |
-| `loop-protocol.md` | before the baseline, these sections only: *Step A2 — The hard gate*, *Working-tree snapshots*, *Open dispatches and stale results* |
+| `loop-protocol.md` | before the baseline, these sections only: *Step A2 — The hard gate*, *Working-tree snapshots*, *The run's temporary folder*, *Open dispatches and stale results* |
 | `implement-protocol.md` | before the baseline, these parts only: step A, item 2 (base, gate baseline, closing checks) and *Flaky checks* |
 | `model-guides/<family>-<version>.md` | at every start, its `## Orchestrator` section, when one exists for your release |
 | `prune-maker-instructions.md`, `prune-checker-instructions.md` | by each subagent, from its `INSTRUCTIONS:` line; by you for the Contract check |

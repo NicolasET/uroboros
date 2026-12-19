@@ -333,6 +333,32 @@ function checkSurplusTestRule() {
   return failures;
 }
 
+/**
+ * A sentence that starts with `marker` and ends with `end` is the same, word for word, in every role file that carries it, and at
+ * least two do: a role subagent reads only its own instructions file, so such a sentence is copied into each and kept alike here.
+ */
+function sharedSentence(marker, end) {
+  const failures = [];
+  const sentences = new Map();
+  const carriers = roleFiles().filter((file) => read(path.join(ROOT, file)).includes(marker));
+  if (carriers.length < 2) failures.push(`"${marker}" is in ${carriers.length} role file(s); every role it binds carries it`);
+  for (const file of carriers) {
+    const text = read(path.join(ROOT, file));
+    const starts = text.split(marker).length - 1;
+    const stop = text.indexOf(end, text.indexOf(marker));
+    if (starts !== 1 || stop === -1) failures.push(`${file} has ${starts} "${marker}" sentences ending in "${end}"; expected 1`);
+    else sentences.set(file, text.slice(text.indexOf(marker), stop + end.length));
+  }
+  if (new Set(sentences.values()).size > 1) failures.push(`the "${marker}" sentence differs between ${[...sentences.keys()].join(', ')}`);
+  return failures;
+}
+
+/** The roles that run the project's commands are told the same thing about the run's temporary folder (loop protocol, The run's temporary folder). */
+const checkTempFolderRule = () => sharedSentence("**The run's temporary folder.**", 'Never delete the folder itself.');
+
+/** The roles that write tests are told the same thing about what a test leaves outside the project. */
+const checkNothingLeftRule = () => sharedSentence('**Nothing left behind.**', 'filling the disk.');
+
 /** Keys of the report templates whose value is an enum `<a | b>`, with the union of their values. */
 function reportEnums() {
   const enums = new Map();
@@ -384,10 +410,10 @@ function checkJson() {
   return failures;
 }
 
-/** Every hook script passes `node --check`. */
+/** Every hook script, and every script a run executes or a hook loads, passes `node --check`. */
 function checkHookSyntax() {
   const failures = [];
-  for (const file of ALL_FILES.filter((f) => rel(f).startsWith('hooks/') && f.endsWith('.js'))) {
+  for (const file of ALL_FILES.filter((f) => /^(hooks|scripts)\//.test(rel(f)) && f.endsWith('.js'))) {
     const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
     if (result.status !== 0) failures.push(`${rel(file)} fails node --check: ${(result.stderr || '').trim().split(/\r?\n/)[0]}`);
   }
@@ -509,8 +535,10 @@ const CHECKS = [
   ['report values match the templates', checkReportValues],
   ['one cite rule in every role contract', checkCiteRule],
   ['one surplus-test sentence in the role contracts that carry it', checkSurplusTestRule],
+  ['one temporary-folder sentence in the role contracts that carry it', checkTempFolderRule],
+  ['one nothing-left-behind sentence in the role contracts that carry it', checkNothingLeftRule],
   ['JSON parses', checkJson],
-  ['hooks pass node --check', checkHookSyntax],
+  ['hooks and scripts pass node --check', checkHookSyntax],
   ['hooks.json runs scripts that exist', checkHookCommands],
   ['plugin.json matches CHANGELOG', checkVersion],
   ['flags are documented', checkFlags],

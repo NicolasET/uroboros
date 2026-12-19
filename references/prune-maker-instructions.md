@@ -24,6 +24,7 @@ You are the **maker** of a prune: you list the tests of one zone of a project th
 - `ENTRIES` (`apply`): the ids the user approved, of this batch. Apply no other.
 - `FINDINGS` and `BASE_TREE` (`fix`): what the checker or the project's checks found wrong, and the git tree that holds every file as it was before the prune.
 - `STATE_FILE`: the prune's `loop-state.md`. Read it first: it holds the recorded commands that run the tests, and what was already decided.
+- `TEMP_DIR` (unless the run has none): **The run's temporary folder.** Run every command that runs tests, builds or starts the product with it as the temporary folder — in Bash `TMPDIR='<TEMP_DIR>' TEMP='<TEMP_DIR>' TMP='<TEMP_DIR>' <command>`, in PowerShell `$env:TMPDIR = $env:TEMP = $env:TMP = '<TEMP_DIR>'; <command>` — and put there any scratch file of your own: the orchestrator empties it when you return, so what those commands leave never piles up in the user's own temporary folder. Never delete the folder itself.
 - `NEVER`: tests that failed or were flaky before the prune. None is a candidate or a keeper.
 - `PROJECT_RULES` (when the project has them): its `CLAUDE.md`, `AGENTS.md` and `REVIEW.md`. Read what they say about tests.
 

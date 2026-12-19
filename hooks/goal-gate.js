@@ -20,6 +20,12 @@
 // then lets it go, and the last reason tells the orchestrator to say so to the
 // user. A prune's close is not checked.
 //
+// A run or a prune that is over — "complete" and let go, or "stopped" — keeps
+// nothing in the system's temporary folder: whatever its own folder there still
+// holds is deleted (scripts/run-temp.js), in a process of its own so the stop
+// never waits for it. The orchestrator is asked to do it at the close; this is
+// for the close that did not.
+//
 // The reason it gives is English and names the run's language, so the
 // relaunched orchestrator keeps writing to the user in it.
 
@@ -27,11 +33,23 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const { markerPath: markerPathOf, readMarker, languageNote } = require('./run-marker');
 const { closeProblems, recordKey } = require('./close-check');
 
 function allow() {
   process.exit(0);
+}
+
+/** Deletes the run's temporary folder when there is one, without waiting; on any doubt it does nothing. */
+function removeRunTemp(cwd) {
+  try {
+    const script = path.join(__dirname, '..', 'scripts', 'run-temp.js');
+    if (!fs.existsSync(require(script).runTemp(cwd).dir)) return;
+    spawn(process.execPath, [script, 'close'], { cwd, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch (_) {
+    // the folder stays; the project's next run or prune empties it before it uses it
+  }
 }
 
 const WAIT_TYPES = new Set(['subagent', 'shell']);
@@ -75,6 +93,7 @@ process.stdin.on('end', () => {
   }
 
   if (!run || (run.status !== 'active' && run.status !== 'complete')) {
+    if (run && run.status === 'stopped' && sessionId && run.session_id === sessionId) removeRunTemp(cwd);
     allow();
     return;
   }
@@ -111,6 +130,7 @@ process.stdin.on('end', () => {
     const key = isRun ? recordKey(cwd, run) : '';
     const blocks = Number.isFinite(run.close_blocks) ? run.close_blocks : 0;
     if (!isRun || (key && run.close_checked === key) || blocks >= CLOSE_BLOCKS) {
+      removeRunTemp(cwd);
       allow();
       return;
     }
@@ -124,6 +144,7 @@ process.stdin.on('end', () => {
       return;
     }
     if (!problems.length) {
+      removeRunTemp(cwd);
       allow();
       return;
     }

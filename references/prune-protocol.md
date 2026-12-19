@@ -58,6 +58,7 @@ Split the zone's test files into batches of at most 40, the files of one folder 
 - `TASK: list`, `ZONE:`, `BATCH: <k>` and `FILES:` its test files.
 - `LEDGER:` the ledger's absolute path, and `FIRST_ID:` the next free `L<n>`.
 - `STATE_FILE:` the path of `loop-state.md`, `NEVER:` the tests recorded `baseline — red` or `flaky`, and `PROJECT_RULES:` the project's `CLAUDE.md`, `AGENTS.md` and `REVIEW.md` files, when it has any.
+- `TEMP_DIR:` the run's temporary folder, swept before and after every dispatch of the maker and every gate run (loop protocol, The run's temporary folder): a prune runs the zone's tests many times, and what they leave there is deleted. Nothing judges it in a prune; the report gives the `TEMP BASELINE` line.
 
 When its `PRUNE-MAKER-REPORT` arrives, take a snapshot, run the Model check and the Contract check (model protocol), and run the tree check of T6: a `list` dispatch may add its batch's entries to the ledger and change nothing else. Record the batch's counts under `### List`.
 
@@ -108,9 +109,9 @@ When every applied batch is `CLEAN` and the gate is green, run the closing check
 
 ## T9 — Close and report
 
-Set the marker's `status` to `"complete"`, write the closing record in the state file — every stage that ran closed by its `done` line (T1) — and write to the project notes what the prune verified — the gate commands and their times, and the install command when one was needed (intake protocol, Project records). Then report to the user, in their language, plain words first and ids only as trailing tags:
+Set the marker's `status` to `"complete"`, write the closing record in the state file — every stage that ran closed by its `done` line (T1) — and write to the project notes what the prune verified — the gate commands and their times, and the install command when one was needed (intake protocol, Project records). Remove the run's temporary folder (loop protocol, The run's temporary folder, At the close). Then report to the user, in their language, plain words first and ids only as trailing tags:
 
-1. **Before and after** — the zone's test files and tests; the lines of test code removed and added (`git diff --shortstat <BASE TREE> <the final tree> -- <zone>`); the time each gate command took at T2 and at the end.
+1. **Before and after** — the zone's test files and tests; the lines of test code removed and added (`git diff --shortstat <BASE TREE> <the final tree> -- <zone>`); the time each gate command took at T2 and at the end; and, when `TEMP BASELINE` is not `none`, what one run of the gate left in the temporary folder — outside a prune or a run nothing deletes it.
 2. **Applied** — how many tests were deleted and how many were moved by a merge, per cause; of the moved ones, how many were seen failing in their new place and how many kept their setup word for word. Count them from the `outcome:` lines: never say "each" or "all" for what only some showed.
 3. **Not applied** — each entry whose proof did not hold, with what was seen: a test listed as surplus that turned out to prove something.
 4. **Rejected by the checker**, and **left out by you** — counts, and where the ledger lists them.
