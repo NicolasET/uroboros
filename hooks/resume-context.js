@@ -2,13 +2,14 @@
 // SessionStart hook (matcher "compact") for Uroboros. After the context of a
 // session is compacted mid-run, it tells the session that owns the active
 // run where its rules and its state live, so the orchestrator re-reads them
-// and goes on with the resume check instead of working from a summary. Emits nothing on ANY
+// and goes on with the resume check instead of working from a summary, in the
+// run's language. Emits nothing on ANY
 // doubt: no marker, an inactive run, another session's run, unreadable input.
 
 'use strict';
 
 const path = require('path');
-const { markerPath, readMarker } = require('./run-marker');
+const { markerPath, readMarker, languageNote } = require('./run-marker');
 
 const pluginRoot = path.resolve(__dirname, '..');
 
@@ -81,6 +82,8 @@ process.stdin.on('end', () => {
       `The run's rules and its state are on disk, in these files: ${read.join(', ')}. ` +
       `A compacted run goes on from those files, read in full, starting at the resume check (Phase −1 and the resume protocol) — open dispatches, stale results, base drift — and continues from the point the state file records.`;
 
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } }));
+  process.stdout.write(
+    JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: additionalContext + languageNote(cwd, run) } })
+  );
   process.exit(0);
 });

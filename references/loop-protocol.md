@@ -81,9 +81,9 @@ Run the Model check on its `model:` line and the Contract check first (model pro
 
 ## Step E — Advance
 
-Write the phase's closing record to `loop-state.md` (status: done, inferences caught, items the refuter answered, questions answered, defects mitigated, risks accepted, assumptions made, gate result, verification result for `implement`, files changed). Emit a one-line summary, followed by the items the refuter answered and the defects mitigated without a question (question protocol, The record answers first), and continue automatically. Do not ask permission to advance.
+Write the phase's closing record to `loop-state.md` (status: done, inferences caught, items the refuter answered, questions answered, defects mitigated, risks accepted, assumptions made, gate result, verification result for `implement`, files changed). Emit a one-line summary in the run's language (SKILL.md, The user's language), followed by the items the refuter answered and the defects mitigated without a question (question protocol, The record answers first), and continue automatically. Do not ask permission to advance.
 
-After the review of `goal.md` and after the review of `plan.md` — on a small run, after the first build round's review — the summary ends with the **growth line**, in the user's language: how many things the idea asked for (`IDEA ITEMS`), how many acceptance criteria `goal.md` holds, on a large or very large run how many groups the plan holds, and how many `leave_out: yes` questions so far were answered with something to build and how many left out. Record it as `GROWTH:` under the phase.
+After the review of `goal.md` and after the review of `plan.md` — on a small run, after the first build round's review — the summary ends with the **growth line**: how many things the idea asked for (`IDEA ITEMS`), how many acceptance criteria `goal.md` holds, on a large or very large run how many groups the plan holds, and how many `leave_out: yes` questions so far were answered with something to build and how many left out. Record it as `GROWTH:` under the phase.
 
 ## The build rounds
 

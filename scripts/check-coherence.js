@@ -444,6 +444,26 @@ function checkMarkerModes() {
   return failures;
 }
 
+/**
+ * Every skill carries *The user's language*, and the sentence that says where `LANGUAGE` comes from is the same in all of them,
+ * word for word: each orchestrator reads only its own `SKILL.md`, so the order is copied into each and kept alike here.
+ */
+function checkLanguageOrder() {
+  const start = '`LANGUAGE` is, in this order:';
+  const failures = [];
+  const sentences = new Map();
+  if (!skillFiles().length) return ['skills: no SKILL.md found'];
+  for (const file of skillFiles()) {
+    const text = read(path.join(ROOT, file));
+    if (!text.includes("\n## The user's language\n")) failures.push(`${file} has no "The user's language" section`);
+    const found = text.split(/\r?\n/).filter((l) => l.startsWith(start));
+    if (found.length !== 1) failures.push(`${file} has ${found.length} "${start}" lines; expected 1`);
+    else sentences.set(file, found[0].trim());
+  }
+  if (new Set(sentences.values()).size > 1) failures.push(`the "${start}" line differs between ${[...sentences.keys()].join(', ')}`);
+  return failures;
+}
+
 // ---------------------------------------------------------------- main
 
 const CHECKS = [
@@ -461,6 +481,7 @@ const CHECKS = [
   ['plugin.json matches CHANGELOG', checkVersion],
   ['flags are documented', checkFlags],
   ['hooks know every marker mode', checkMarkerModes],
+  ['one LANGUAGE order in every skill', checkLanguageOrder],
 ];
 
 let failed = 0;

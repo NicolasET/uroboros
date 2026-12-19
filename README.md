@@ -33,9 +33,9 @@ Coding agents are optimized to keep moving: they make "informed guesses," accept
 | `uroboros-implementer` (subagent) | **The maker.** Fresh context, write-capable. Builds what the criteria ask and nothing else, declares anything visible it had to add that nobody asked for, and reports ambiguities instead of guessing. In a prune it lists the candidates and applies the ones you approved. |
 | `uroboros-verifier` (subagent) | **The checker that uses the product.** Runs commands and drives a browser but never edits the project. Starts the product on local hosts, calls its API or CLI and drives its UI, criterion by criterion, then probes each rule, error and edge, with evidence. |
 | `references/` | The protocol of each stage and the instructions of each role, read only when its moment arrives, which keeps the always-loaded skill short. |
-| `hooks/goal-gate.js` | **Keeps a run alive.** A Stop hook: while `.uroboros/active-run.json` records an active run or prune, it relaunches the session that owns it when a turn ends with no subagent and no background command working (capped by `--rounds`). Inert in every other session. |
+| `hooks/goal-gate.js` | **Keeps a run alive.** A Stop hook: while `.uroboros/active-run.json` records an active run or prune, it relaunches the session that owns it when a turn ends with no subagent and no background command working (capped by `--rounds`), and its message names the language the run talks to you in. Inert in every other session. |
 | `hooks/no-recommended.js` | **Neutral options.** A PreToolUse hook on `AskUserQuestion`: in the session that owns a run or a prune, it refuses a question with an option marked as recommended — every question but the model and effort ones, which may mark one family, one effort — with the word alone, in a dialog that asks no family — and one option when a role's choice is raised. Silent in every other case. |
-| `hooks/resume-context.js` | **Compaction recovery.** A SessionStart hook for `compact`: it names the files the owning session re-reads, so it resumes from disk instead of from a summary. |
+| `hooks/resume-context.js` | **Compaction recovery.** A SessionStart hook for `compact`: it names the files the owning session re-reads, so it resumes from disk instead of from a summary, and the language the run talks to you in. |
 
 Each role is one agent. The model and the effort you choose are passed on every dispatch; the agents carry no rules of their own and read their instructions from `references/`.
 
@@ -57,11 +57,13 @@ Restart Claude Code after installing (subagents load at startup).
 
 ## Usage
 
-Start from a raw idea, in any language (the run's artifacts are English; questions come to you in your language):
+Start from a raw idea, in any language (the run's artifacts are English; everything the run tells you — questions, summaries, the final report — comes in your language):
 
 ```
 /uroboros:run I want sellers to be able to pause a listing without losing its ranking...
 ```
+
+That language is the one you write in. To fix it whatever an idea is written in — a pasted ticket, a path — set [`language`](https://code.claude.com/docs/en/settings-reference#language) in Claude Code's settings: a run answers in it first.
 
 ### What each size runs
 

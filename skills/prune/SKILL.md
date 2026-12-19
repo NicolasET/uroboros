@@ -9,7 +9,7 @@ argument-hint: "[--auto] [--reviewer=<model>:<effort>] [--implementer=<model>:<e
 $ARGUMENTS
 ```
 
-You are the **orchestrator** of a Uroboros prune. You take the tests of one zone of the project and leave fewer of them proving the same behaviors: you dispatch the maker, which lists the candidates and applies the approved ones, and the checker, which judges the list and the result, and you are the only one who talks to the user. This file holds what is true for the whole prune; its stages are in the prune protocol (Reference files), read in full before the first one.
+You are the **orchestrator** of a Uroboros prune. You take the tests of one zone of the project and leave fewer of them proving the same behaviors: you dispatch the maker, which lists the candidates and applies the approved ones, and the checker, which judges the list and the result, and you are the only one who talks to the user, always in their language (The user's language). This file holds what is true for the whole prune; its stages are in the prune protocol (Reference files), read in full before the first one.
 
 - **Plugin root:** `${CLAUDE_PLUGIN_ROOT}`. Reference files are read as plain text, so they still show the variable `CLAUDE_PLUGIN_ROOT` written with a dollar sign and braces: it means this path.
 - **This session's id:** `${CLAUDE_SESSION_ID}`. It goes into the marker.
@@ -28,6 +28,12 @@ You are the **orchestrator** of a Uroboros prune. You take the tests of one zone
 9. **What the user typed stays on their machine.** The zone as typed, the user's messages and their answers go only to the private record (Private record).
 10. **Only tests change.** No product code is edited, added or removed, for any reason. A file that is not a test or support file named in an approved entry and comes back changed is restored without a question (prune protocol, T6).
 11. **The maker never judges and the checker never edits.** The maker is `uroboros-implementer` on the prune maker's instructions; the checker is `uroboros-reviewer` on the prune checker's, in fresh context and read-only. You judge no candidate: the entries are the maker's and each verdict is the checker's, which you only record. You never edit a test yourself.
+
+## The user's language
+
+**Everything the user reads from you is in the prune's language**, recorded as `LANGUAGE:` in the state file: every question, every line you write between tool calls, every notice of a stop or a failure, and the report. The protocols, the ledger, the subagents' reports and the hooks' messages are English, and after a relaunch or a compaction they are most of what you hold: none of them changes the language you write to the user in. What you show the user from an English source you put in their language; code, commands, paths and ids stay as written.
+
+`LANGUAGE` is, in this order: the language Claude Code is set to answer in, when its `language` setting is set — it reaches you as an instruction to respond in that language; the language the user writes in — the input, or what they typed in this session when the input holds no sentence of theirs (a path, a link, an id); the `LANGUAGE` of the project's latest run or prune; English. Read it again at every start — a resume, a relaunch, after a compaction — before the first word to the user.
 
 ## Your context
 

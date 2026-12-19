@@ -43,7 +43,7 @@ The draft holds your restatements only. What the user typed — the idea, each m
 
 ## Step 1 — The idea
 
-Read the idea. If it references files (e.g. `@docs/something.md`), read them. Write the idea to the private record as `IDEA`, as typed. Record the language the idea is written in as `LANGUAGE: <language>` — every question of the run uses it (question protocol, Plain words).
+Read the idea. If it references files (e.g. `@docs/something.md`), read them. Write the idea to the private record as `IDEA`, as typed. Record the run's language as `LANGUAGE: <language>` — everything the user reads from the run uses it, and SKILL.md says where it comes from (The user's language).
 
 The refuter is the first role intake uses: ask its model and effort right before the first batch of questions is sent to it — after step 2, so the question can mark by the run's level — unless they are recorded (model protocol, First use). No role is dispatched before its own choice is recorded.
 
