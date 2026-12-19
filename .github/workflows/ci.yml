@@ -1,0 +1,28 @@
+# The same checks on every pull request, whatever session wrote it: the
+# coherence check and the hooks' cases (AGENTS.md, How a change is made, step 5).
+# To make it count, require the job `check` in the branch rules of `main`.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Node version
+        run: node --version
+      - name: Coherence
+        run: node scripts/check-coherence.js
+      - name: Hook cases
+        run: node --test

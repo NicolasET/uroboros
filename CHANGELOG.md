@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.16.1 — 2026-12-19
+
+Nothing in the plugin changes. Until now the checks of a change ran on the machine of whoever made it, when they remembered: the coherence check by hand, and the cases of the three older hooks typed against sample markers at each release that touched one.
+
+- **CI on every pull request and on `main`.** `.github/workflows/ci.yml` runs `node scripts/check-coherence.js` and `node --test` in one job named `check`, with read-only permissions. It holds a change back only once the branch rules of `main` require that job; that setting is the maintainer's, and releases are still committed directly on `main`.
+- **`tests/hooks.test.js`: 17 tests of `goal-gate.js`, `resume-context.js` and `no-recommended.js`** — the cases each release ran by hand: the relaunch and its cap, a wait, the language named or not, the files named after a compaction, the marks each model question may carry, and silence for another session or without a run.
+- **AGENTS.md drops its repository map.** A list of files went stale at every rename and said nothing the tree does not. The constraints it held stay, under *What the files do not say*: the size of a `SKILL.md`, an agent file as a pointer, hooks that fail open and act for one session, a coherence check derived from the files, what `evals/` and `tests/` are for.
+- **AGENTS.md gains a design rule: a rule says why, and pays for its place.** A rule added to a prompt gives its reason in the same sentence, and the change that adds it says which rule it replaces or which failure no rule covered. A patch for one model release's slip goes in that release's guide. What a hook, the coherence check or CI can enforce is enforced there, and the prompt keeps one sentence that says so.
+- **AGENTS.md, step 5, and CONTRIBUTING.md** name `node --test` and CI.
+- **Verification.** `scripts/check-coherence.js` passes and `node --test` passes 49 on Windows. The workflow first runs when this release reaches `main`; it was written without a run.
+
 ## 1.16.0 — 2026-12-19
 
 A run or a prune leaves everything it writes uncommitted, so one command can lose it for good, and until now only a sentence stood in the way: "you never commit", "never restore a file with `git checkout`". A "never" in a prompt is still the model's to follow. This release puts both rules, and the one that keeps the maker away from what judges it, in a hook.
