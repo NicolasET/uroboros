@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.17.0 — 2026-12-19
+
+The verifier found out by itself how to start the product: from the commands the run recorded, the plan's *How to run it*, or the project's own scripts. The project's owner often knows what a run can only guess — a service to start first, a seed to load, the port — and a project that keeps a `verify` skill has already written it down.
+
+- **The verifier starts the product the way the project's `verify` skill says.** When the project has `.claude/skills/verify/SKILL.md`, the dispatch carries its path as `VERIFY_SKILL` (`verify-protocol.md`, V1; additive to the verifier's inputs). The verifier reads it before it starts anything; `RUN_COMMANDS` fills what the skill leaves out, and without either it starts as before.
+- **The skill says how to run the product, never what to judge.** The scenarios and the probes stay the ones of `goal.md`. A step of the skill that the verifier's contract forbids — editing a project file, leaving local hosts, real credentials — is not taken.
+- **The README says so**, in step 6 of the run.
+- **No live run exercised this release.** `scripts/check-coherence.js` and `node --test` pass. Not exercised: a verification in a project that has the skill, and a skill whose steps the contract forbids.
+
 ## 1.16.1 — 2026-12-19
 
 Nothing in the plugin changes. Until now the checks of a change ran on the machine of whoever made it, when they remembered: the coherence check by hand, and the cases of the three older hooks typed against sample markers at each release that touched one.
