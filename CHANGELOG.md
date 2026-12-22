@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.20.0 — 2026-12-21
+
+Opus 5.6 and Sonnet 5.6 came out on 2026-12-21, and from Claude Code 2.1.354 the `opus` and `sonnet` aliases run them. The marks were tied to the releases the testbed measured, so that day "(recommended)" disappeared from the family question and from the effort question of both families, and roles on either release ran without a model guide.
+
+- **The marks stay when a new release ships.** The family marked is carried over, and a rung of `low` becomes `medium`: `low` was measured on the older release, and `medium` is where Anthropic starts both. It replaces *Only for the releases measured*, which left the user with no mark on the day a release came out. Neither release has been measured here, and the README says so. `medium` costs more than `low`. (`references/model-protocol.md`, *A release newer than the one measured*.)
+- **A session that cannot ask follows the same rule.** It ran the ladder's `low` on the new release; now it runs `medium`, and the `A<n>` names the release.
+- **A guide for Opus 5.6.** The implementer and the verifier run each check once, except on hard work or a failure that does not show every time; another agent's warning is checked and never stops the work by itself; the first review of `goal.md` or `plan.md` also reports where the sources contradict each other; findings are written in whole sentences; a fix is sent as a concrete instruction that says what stays; the orchestrator says what it is about to do before a long step; at intake, anything in an image that does not match the rest is asked, and an idea that adds a screen gets one more question, how finished it should look.
+- **A guide for Sonnet 5.6.** The reviewer, the implementer and the verifier check their report against their work before they return it; the implementer keeps to the smallest change that fully meets a criterion; the orchestrator says what it is about to do before a long step, and takes paths from the state file after a compaction. Anthropic's sample prompt against too many questions is left out: in its testing the model guessed when it should have asked.
+- **`Stop when` in the implementer's guides.** The guides for Opus 5.5, Sonnet 5.5 and Haiku 5.5 listed when the implementer may stop early and left out the conditions the user wrote under `goal.md`'s Stop when. All of them name it now, the two new ones included.
+- **The orchestrator's setting.** On an Opus newer than 5.5 the run names Opus at `medium` at every level.
+- **Not exercised by a live run:** the marks on 5.6, both guides and the orchestrator's setting. Anthropic found that its own prompt against stopping at other agents' warnings made Opus 5.6 less likely to follow some instructions; the guide does not use that prompt, and what its own line does was not measured.
+
 ## 1.19.0 — 2026-12-19
 
 One failure no rule covered: a run executes the project's checks many times — the baseline, every round, the second run of a red check, the closing checks — and its subagents run tests and start the product in between. A test that leaves a working directory or a browser profile in the system's temporary folder added to it at every one of those runs, and nothing in 1.18.1 looked there.
