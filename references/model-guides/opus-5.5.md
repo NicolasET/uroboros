@@ -30,4 +30,4 @@ Operating guidance for each uroboros role, distilled from the source above and a
 ## Implementer
 
 - The prompt holds the whole task. When a step does not need a user decision, keep going.
-- Stop only when you cannot continue without a product/design decision (report `BLOCKED`) or before anything destructive (report it in `notes` instead of running it).
+- Stop only when you cannot continue without a product/design decision (report `BLOCKED`) or before anything destructive (report it in `notes` instead of running it), or when you meet a condition of `goal.md`'s Stop when.
