@@ -4,7 +4,9 @@
 // closing record states each one with the snapshot it ran on (loop protocol,
 // Closing the run), and this check reads it: the three lines are there, the gate
 // passed on the tree the review judged, and no file of the project was modified
-// or deleted since the tree the verification used. Node standard library only.
+// or deleted since the tree the verification used. Below them, the record says
+// whether the Loop Report was delivered, which is where a run ends. Node standard
+// library only.
 //
 // A run that last ran on a version earlier than 1.15.0 wrote no record and is
 // not checked.
@@ -25,6 +27,37 @@ const LINES = {
   gate: new RegExp(`^CLOSE GATE: (?:green|no gate) on tree ${TREE}[ \\t]*$`, 'gm'),
   verification: new RegExp(`^CLOSE VERIFICATION: passed(?:, \\d+ scenarios? not verified,)? on tree ${TREE}[ \\t]*$`, 'gm'),
 };
+
+/** The state file's text, or null when it cannot be read. */
+function readState(root, run) {
+  const dir = typeof run.dir === 'string' && run.dir ? run.dir : '';
+  const stateFile = typeof run.state_file === 'string' && run.state_file ? run.state_file : dir ? `${dir}/loop-state.md` : '';
+  if (!stateFile) return null;
+  try {
+    return { stateFile, text: fs.readFileSync(path.resolve(root, stateFile), 'utf8').replace(/\r/g, '') };
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Where the Loop Report of a closed run is, by its state file's text (loop protocol, Closing the run): 'pending' — not delivered
+ * yet — 'waits for' — a part of the run is still working — or 'delivered'; the last line counts, since a reopened run writes
+ * another. `JOINT REPORT: pending` is what earlier versions wrote for 'waits for'. '' without a line that reads as one of them.
+ */
+function reportState(stateText) {
+  const lines = [...stateText.matchAll(/^(?:LOOP REPORT: (pending|waits for|delivered)|JOINT REPORT: (pending|done))\b/gm)];
+  if (!lines.length) return '';
+  const [, report, joint] = lines[lines.length - 1];
+  return report || (joint === 'pending' ? 'waits for' : 'delivered');
+}
+
+/** Whether the run is closed and its report not delivered, so it is not over: 'pending', 'waits for', or '' when it is not so. */
+function reportOwed(root, run) {
+  const state = run.status === 'complete' ? readState(root, run) : null;
+  const report = state ? reportState(state.text) : '';
+  return report === 'delivered' ? '' : report;
+}
 
 /** The tree each step of the closing record names — the last record when a reopened run wrote several; null for a line that is missing. */
 function closingRecord(stateText) {
@@ -77,13 +110,14 @@ function snapshot(root) {
 }
 
 /**
- * The files that differ between two trees outside `.uroboros/`, which the run itself keeps writing: [{ status, file }];
- * null when a tree is unknown, was pruned by git, or git cannot say.
+ * The files that differ between two trees outside `.uroboros/`, which the run itself keeps writing, and `.claude/worktrees/`, where
+ * the worktrees of other sessions live — a part of this run among them: [{ status, file }]; null when a tree is unknown, was
+ * pruned by git, or git cannot say.
  */
 function changedBetween(root, from, to) {
   if (!from || !to || from === 'unavailable' || to === 'unavailable') return null;
   if (git(root, ['cat-file', '-e', `${from}^{tree}`]) === null || git(root, ['cat-file', '-e', `${to}^{tree}`]) === null) return null;
-  const out = git(root, ['diff', '--name-status', '--no-renames', from, to, '--', '.', ':(exclude).uroboros']);
+  const out = git(root, ['diff', '--name-status', '--no-renames', from, to, '--', '.', ':(exclude).uroboros', ':(exclude).claude/worktrees']);
   if (out === null) return null;
   return out.split('\n').filter(Boolean).map((line) => ({ status: line[0], file: line.slice(1).trim() }));
 }
@@ -95,20 +129,16 @@ const named = (files) => files.slice(0, 5).map((f) => f.file).join(', ') + (file
  * the check cannot read — no state file, no git, a tree git no longer has — is no finding: on doubt the close goes on.
  */
 function closeProblems(root, run) {
-  const dir = typeof run.dir === 'string' && run.dir ? run.dir : '';
-  const stateFile = typeof run.state_file === 'string' && run.state_file ? run.state_file : dir ? `${dir}/loop-state.md` : '';
-  if (!stateFile) return [];
-  let stateText;
-  try {
-    stateText = fs.readFileSync(path.resolve(root, stateFile), 'utf8');
-  } catch (_) {
-    return [];
-  }
+  const state = readState(root, run);
+  if (!state) return [];
+  const { stateFile, text: stateText } = state;
   if (closedBeforeTheRecord(stateText)) return [];
   const record = closingRecord(stateText);
   const missing = Object.keys(record).filter((step) => record[step] === null);
+  // A state file with `ERRORS` comes from a version whose closing record says where the Loop Report is.
+  if (!reportState(stateText) && /^(?:#+ *)?ERRORS\b/m.test(stateText)) missing.push('Loop Report');
   if (missing.length) {
-    return [`${stateFile} has no closing record line for: ${missing.join(', ')} (loop protocol, Closing the run, gives the three lines and when each is true)`];
+    return [`${stateFile} has no closing record line for: ${missing.join(', ')} (loop protocol, Closing the run, gives the lines and when each is true)`];
   }
   const problems = [];
   const sinceReview = changedBetween(root, record.review, record.gate);
@@ -125,14 +155,9 @@ function closeProblems(root, run) {
 
 /** What identifies a closing record, so a record already checked is not checked again at every later turn of the session. */
 function recordKey(root, run) {
-  try {
-    const dir = typeof run.dir === 'string' && run.dir ? run.dir : '';
-    const stateFile = typeof run.state_file === 'string' && run.state_file ? run.state_file : `${dir}/loop-state.md`;
-    const record = closingRecord(fs.readFileSync(path.resolve(root, stateFile), 'utf8'));
-    return Object.values(record).every(Boolean) ? Object.values(record).join('/') : '';
-  } catch (_) {
-    return '';
-  }
+  const state = readState(root, run);
+  const record = state ? closingRecord(state.text) : {};
+  return state && Object.values(record).every(Boolean) ? Object.values(record).join('/') : '';
 }
 
-module.exports = { closingRecord, closeProblems, recordKey };
+module.exports = { closingRecord, closeProblems, recordKey, reportState, reportOwed };

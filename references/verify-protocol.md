@@ -14,21 +14,49 @@ Take a snapshot again and compare it with V1's: `git diff --name-status <before>
 
 ## V3 — Read the results
 
-Record under the round a `### Verification <n>` block in `loop-state.md`: each scenario and probe id, its outcome and one line of evidence (a probe also with its `source`; a `sequence` probe, per pattern, the occurrences that held, what ran and how many times, and what was stood in), each `open` probe, the browser used, the `observed` items and the `rechecked` ones. The first time, record `run_commands` as `VERIFY COMMANDS` and reuse them on every later round and on resume.
+Record under the round a `### Verification <n>` block in `loop-state.md`: each scenario and probe id, its outcome and one line of evidence (a probe also with its `source`; a `sequence` probe, per pattern, the occurrences that held, what ran and how many times, and what was stood in), each `open` probe, the browser used, the `observed` items and the `rechecked` ones. Every error it shows goes to `ERRORS` too (Errors found while testing). The first time, record `run_commands` as `VERIFY COMMANDS` and reuse them on every later round and on resume.
 
-- **Every scenario and probe `pass` or `not-run`, no `open`, and no observed item waiting for a fix or an answer** → V4, then close the run (loop protocol, Closing the run).
-- **A probe with `base: fails too`** (never a `sequence` probe: verifier instructions, The base) was failing before the run: it is not this run's, and goes to the Loop Report under *Seen outside this feature*.
+- **Every scenario and probe `pass`, `not-run` or, once answered for (Errors found while testing), `base: fails too`; no `open`; and no error waiting for an answer or for a fix in this run** → V4, then close the run (loop protocol, Closing the run).
 - **A `fail`** — a scenario, or a probe of an outcome the text fixes — is a gate failure (step D): fixed, not asked, unless the fix needs a product decision. Re-dispatch the implementer with each failed scenario or probe, expected versus observed and the evidence; then the gate (A2), the reviewer with the fix as its `FOLDS` (step B), and V1 again with `FIXED` (for a failed `property` probe, its seed and failing input from the report's `evidence`; for a failed `sequence` probe, its pattern and the first occurrence that failed). Each pass counts as a round against the cap (step D); an exhausted cap with a failing scenario or probe goes on as step D's exhausted cap says, and is never left out. Under `--auto`, a scenario or probe that fails the same way two rounds in a row is dropped as step D says for a gate check (`skipped — red`); a `sequence` probe dropped this way is recorded as an `A<n>` marked `exception`.
 - **A `sequence` fail the recorded decisions cause** — the code does what they say and the promise still fails — is not fixed without a question: it goes to loop protocol, step D (Guarantees after every answer).
 - **`open` probes** are behaviors the text never decided, so nobody chose them. When a verification has `open` probes and no `fail`, once the record has answered first (question protocol), ask one question that lists each one left in plain words — what was done, what the product does today, the criterion it falls under. Options: *All stay as built* / *Change some* (the user writes which and how). Each one kept is a user decision (`D<n>`, kept as built); each change is a `D<n>` the implementer gets as a failed probe, then the round continues as for a `fail`. When every one is kept, V4, then close. Decided ones are not asked again: the next verification reads them in the DECISION LOG; each is read against the Guarantees (loop protocol, step D, Guarantees after every answer). *(Under `--auto`: each stays as built, as an `A<n>`.)*
-- **`observed` items that touch a changed file** (`touches_changed: yes`) are defects in what this run changed. Give each a run-global `O<n>` (question protocol, Trace ids) and send them to the refuter (question protocol, The record answers first), each with what was seen and where:
-  - `not-this-run` → the Loop Report, *Seen outside this feature*.
-  - `decided` — an acceptance criterion or a recorded decision states what the product should do there → a gate failure (step D): fixed, not asked.
-  - `unreachable`, `no-outcome`, `discoverable` → logged; nothing to do.
-  - `corroborated` or `inconclusive` → asked in one list after the round's other questions, each in plain words: what was seen and where. Options: *Fix them now* / *Fix some* (the user writes which) / *Leave them for a later feature*. Each item is its own `D<n>`. *(Under `--auto`: each is left for later, as an `A<n>`.)*
+- **Any other error** — a probe with `base: fails too` (never a `sequence` probe: verifier instructions, The base), an `observed` item, whether or not it touches a changed file → Errors found while testing, below.
 
-  Each one to fix goes to the implementer with what was seen and where; then the round continues as for a `fail`, with the item's `O<n>` in `FIXED`, and counts against the cap. The next verification reports it under `rechecked`: `still there` is a `fail`. An `O<n>` left for later is not asked again in this run.
-- **`observed` items that touch no changed file** never enter the loop; they go to the Loop Report.
+## Errors found while testing — part of the run, whoever caused them
+
+Using the product shows errors the run did not cause too. One that goes to the report without a question is fixed later outside the loop — no test, no review, nothing written down — or not at all. So every error testing shows enters the run before it closes: what was seen, its cause, what was asked and answered, and its fix.
+
+**The record.** `ERRORS` in `loop-state.md` — `ERRORS: none` after a verification that shows none — holds one entry per error, with a run-global `O<n>` (question protocol, Trace ids), restated (hard rule 9) and brought up to date as each thing happens. An error that shows in several places, or again in a later verification, is one entry:
+
+- `source`: the verification and its item (`verification 1 P7`), or `the user, <date>`;
+- `seen`: what the product did, where, and how to see it again;
+- `this run's`: `yes`, `no` or `unknown`, with the fact that shows it;
+- `cause`: what makes it happen and where — what you read in the code, then what the fix found (the implementer's `notes`) — or `not found`;
+- `asked`: the `D<n>` or `A<n>` of each question it raised, or `nothing — <why>`;
+- `fix`: `here, round <n>` with its `AC-<n>`; `own session, <slug>`; `in part <slug>`; `left`; or `none` when the record settled it;
+- `end`: `gone in verification <n>`, the session's result, `written down`, or `settled by the record`.
+
+**What the record settles.** A `fail` is fixed without a question (V3). A probe with `base: fails too` is asked about: its text fixes what the product should do, and its base shows it was so before the run. Send every other new error to the refuter in one batch (question protocol, The record answers first), each with what was seen and where:
+
+- `unreachable`, `no-outcome`, `discoverable` → recorded; nothing to do.
+- `decided` — an acceptance criterion or a recorded decision states what the product should do there → a gate failure (step D): fixed, not asked. Only an earlier feature's decision states it, and the item touches no changed file → asked, with that decision as what the product should do: fixing it is more than this feature was asked for.
+- `not-this-run`, `corroborated`, `inconclusive` → asked.
+
+**Where to fix it.** One question per error — errors with one cause are one — at the verification that showed it, also beside a `fail`, so that its fix joins the same round. Look for its cause in the code before you ask. Say what was seen and where, whether it was already so before this run, its cause as far as you found it, and why it matters. Options, each worded as what it means:
+
+- *Fix it in this run* — with a test, a review and a verification, before the final report; the change joins this feature's.
+- *Fix it in its own session* — a new session that starts with `/uroboros:run` and this error loaded, on its own copy of the project; the final report waits for it and tells what it did. Offered only as *In its own session*, below, allows; when it is not, the question says why in one sentence.
+- *Leave it written down* — nothing changes; the final report lists it.
+
+More than four are first asked as one: *Fix them all in this run* / *Leave them all written down* / *Decide one by one*. Each error is its own `D<n>`, and one already answered is not asked again when a later verification shows it. In a split idea, read the `ERRORS` of the other parts first (parts protocol, P5, says where each is): one already asked there is not asked again — left there, it is left here; being fixed there or in a session of its own, its `fix` here is `in part <slug>` and nothing is built. *(Under `--auto`: each is left written down, as an `A<n>`. Under `--only-business` it is asked: whoever uses the product can see it.)*
+
+**In this run.** It is fixed like a `fail`, never by your hand. When `goal.md` does not state what the product should do there, that is a decision of its own: where to fix it does not say how it should behave. Ask what the record leaves open (question protocol), then add it to `goal.md` as the next `AC-<n>` and to `IDEA ITEMS` as the next `I<n>` (loop protocol, A criterion that appears mid-run; what sent it to be fixed — the answer, or the user's own words — is its confirmation), so its test is written before its code, and the review and the verification judge it. The implementer gets its `O<n>` with what was seen, where, and the cause you found; the next verification gets the `O<n>` in `FIXED` and reports it under `rechecked`: `still there` is a `fail`. How its rounds count: step D, Cap.
+
+**In its own session.** That session runs the whole loop, asks its own questions, and its result comes back to this run: parts protocol, *Error part*. Its copy of the project starts from a commit, and the plugin never commits, so it lacks whatever is uncommitted here. Offer it only when every file the error involves — where it shows and where its cause is — is tracked and unchanged (`git ls-files --error-unmatch -- <files>` lists them all and `git status --porcelain -- <files>` prints nothing), HEAD is on a branch, and this session was not itself started with `--part=`.
+
+**An error the user reports** — in the chat while the run is open, or after its report (implement protocol, After the run closes) — is one more entry, with their words in the private record. It does not go to the refuter: they saw it, so when you cannot see it happen, ask what they did, step by step. When their words ask for the fix, it is fixed in this run without the question above, unless they say where else; when they only say what they saw, the question is asked. Fixed here, it joins the next implementer dispatch and that round's `FIXED`.
+
+A run that stops names, in its stop message, each entry with no `end` and each session still working on one.
 
 ## V4 — Scenarios not run
 

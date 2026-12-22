@@ -18,7 +18,9 @@
 // stops: its closing record must hold (hooks/close-check.js). A close that does
 // not is held back, at most CLOSE_BLOCKS times, with what is missing; the hook
 // then lets it go, and the last reason tells the orchestrator to say so to the
-// user. A prune's close is not checked.
+// user. A closed run whose Loop Report is still pending is held back too, within
+// the same count: a run ends when its report is delivered. One that waits for a
+// part's session is not. A prune's close is not checked.
 //
 // A run or a prune that is over — "complete" and let go, or "stopped" — keeps
 // nothing in the system's temporary folder: whatever its own folder there still
@@ -35,7 +37,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { markerPath: markerPathOf, readMarker, languageNote } = require('./run-marker');
-const { closeProblems, recordKey } = require('./close-check');
+const { closeProblems, recordKey, reportOwed } = require('./close-check');
 
 function allow() {
   process.exit(0);
@@ -118,42 +120,54 @@ process.stdin.on('end', () => {
   }
 
   // A subagent or a background command in flight will wake the session when
-  // it ends: allow the stop without spending a relaunch.
-  if (backgroundTasks && backgroundTasks.some(isWait)) {
+  // it ends: allow the stop without spending a relaunch. A closed run that
+  // waits for a part has its record checked first, while the tree is still the
+  // one it closed on; its report is asked for once nothing is in flight.
+  const waiting = Boolean(backgroundTasks) && backgroundTasks.some(isWait);
+  if (waiting && run.status !== 'complete') {
     allow();
     return;
   }
 
   if (run.status === 'complete') {
-    // The close of a run, checked once per closing record. Any doubt — a
+    // The close of a run: its record, checked once per closing record, and its
+    // report, read at every turn end until it is delivered. Any doubt — a
     // prune, no state file, no git, a marker that cannot be written — allows it.
     const key = isRun ? recordKey(cwd, run) : '';
     const blocks = Number.isFinite(run.close_blocks) ? run.close_blocks : 0;
-    if (!isRun || (key && run.close_checked === key) || blocks >= CLOSE_BLOCKS) {
+    const checked = Boolean(key) && run.close_checked === key;
+    const owed = isRun && !waiting && reportOwed(cwd, run) === 'pending';
+    if (!isRun || (checked && !owed) || blocks >= CLOSE_BLOCKS) {
       removeRunTemp(cwd);
       allow();
       return;
     }
-    const problems = closeProblems(cwd, run);
-    if (problems.length) run.close_blocks = blocks + 1;
-    else if (key) run.close_checked = key;
+    const problems = checked ? [] : closeProblems(cwd, run);
+    if (problems.length || owed) run.close_blocks = blocks + 1;
+    if (!problems.length && key) run.close_checked = key;
     try {
       fs.writeFileSync(markerPath, JSON.stringify(run, null, 2) + '\n');
     } catch (_) {
       allow();
       return;
     }
-    if (!problems.length) {
+    if (!problems.length && !owed) {
       removeRunTemp(cwd);
       allow();
       return;
     }
+    const count = `(check ${run.close_blocks}/${CLOSE_BLOCKS})`;
     const closeReason =
-      `Uroboros run "${run.feature || 'unknown'}" is marked "complete", but its closing record does not check out ` +
-      `(check ${run.close_blocks}/${CLOSE_BLOCKS}): ${problems.join('; ')}. A run closes on what the gate, the review and the ` +
-      `verification saw of the tree as it is now. Set the marker's status back to "active", run what is missing or stale ` +
-      `(loop protocol, Stale results) and close again — or, if the run cannot get there, set "stopped" and report to the user. ` +
-      `Never write a line of the record for a step that did not run with that result.` +
+      (problems.length
+        ? `Uroboros run "${run.feature || 'unknown'}" is marked "complete", but its closing record does not check out ` +
+          `${count}: ${problems.join('; ')}. A run closes on what the gate, the review and the ` +
+          `verification saw of the tree as it is now. Set the marker's status back to "active", run what is missing or stale ` +
+          `(loop protocol, Stale results) and close again — or, if the run cannot get there, set "stopped" and report to the user. ` +
+          `Never write a line of the record for a step that did not run with that result.`
+        : `Uroboros run "${run.feature || 'unknown'}" is closed, but its state file still says LOOP REPORT: pending ${count}, and a run ends ` +
+          `when its Loop Report is delivered. Produce it (loop protocol, Closing the run; loop-report.md) and set the line to "delivered". If ` +
+          `the report is already in this conversation, only set the line; if a part's session is still working, set "waits for <slug>" ` +
+          `(parts protocol, P5).`) +
       (run.close_blocks >= CLOSE_BLOCKS
         ? ` This is the last time the close is held back: if the run closes as it is, tell the user plainly what it closes without.`
         : '');

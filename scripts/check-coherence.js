@@ -483,6 +483,25 @@ function checkMarkerModes() {
 }
 
 /**
+ * Every value the prompts give the state file's `LOOP REPORT` line is one the hooks read (hooks/close-check.js): a value they do not
+ * know leaves a closed run whose report is owed looking like one that is over.
+ */
+function checkLoopReportValues() {
+  const { reportState } = require(path.join(ROOT, 'hooks', 'close-check.js'));
+  const failures = [];
+  let found = 0;
+  for (const file of pluginMarkdown().filter((f) => /^(skills|references)\//.test(rel(f)))) {
+    read(file).split(/\r?\n/).forEach((line, i) => {
+      for (const m of line.matchAll(/LOOP REPORT: [^`<]*/g)) {
+        found += 1;
+        if (!reportState(m[0])) failures.push(`${rel(file)}:${i + 1} writes "${m[0].trim()}", which hooks/close-check.js does not read`);
+      }
+    });
+  }
+  return found ? failures : ['no `LOOP REPORT: <value>` found in the prompts — the parser no longer matches them'];
+}
+
+/**
  * Every skill carries *The user's language*, and the sentence that says where `LANGUAGE` comes from is the same in all of them,
  * word for word: each orchestrator reads only its own `SKILL.md`, so the order is copied into each and kept alike here.
  */
@@ -543,6 +562,7 @@ const CHECKS = [
   ['plugin.json matches CHANGELOG', checkVersion],
   ['flags are documented', checkFlags],
   ['hooks know every marker mode', checkMarkerModes],
+  ['hooks read every LOOP REPORT value', checkLoopReportValues],
   ['one LANGUAGE order in every skill', checkLanguageOrder],
   ['each SKILL.md fits what is kept after a compaction', checkSkillSize],
 ];

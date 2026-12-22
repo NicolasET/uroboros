@@ -1,6 +1,6 @@
-// The cases the three older hooks were run against by hand at each release
-// (goal-gate.js, resume-context.js, no-recommended.js): what each does for the
-// session that owns a run, and its silence on any doubt. Run with `node --test`
+// The cases of goal-gate.js, resume-context.js, no-recommended.js and
+// session-prompt.js: what each does for the session that owns a run, and its
+// silence on any doubt. Run with `node --test`
 // from the repository root. Node standard library only.
 
 'use strict';
@@ -143,15 +143,36 @@ test('SessionStart: a prune is sent to its own skill and protocol', () => {
   clean(root);
 });
 
-test('SessionStart: silent for another session, another source, a run that is not active, no marker', () => {
+test('SessionStart: a closed run whose report is owed is resumed; one whose report was delivered says what reopens it', () => {
+  for (const report of ['LOOP REPORT: pending', 'LOOP REPORT: waits for fix-empty-export', 'JOINT REPORT: pending']) {
+    const owed = project({ marker: { status: 'complete' }, state: `LANGUAGE: Spanish\n${report}\n` });
+    const context = compacted(owed).hookSpecificOutput.additionalContext;
+    assert.match(context, /closed in this session with its report not delivered yet, so it is not over/, report);
+    assert.match(context, /resume-protocol\.md/);
+    clean(owed);
+  }
+  for (const state of ['LANGUAGE: Spanish\nLOOP REPORT: pending\nLOOP REPORT: delivered\n', 'LANGUAGE: Spanish\n']) {
+    const over = project({ marker: { status: 'complete' }, state });
+    const context = compacted(over).hookSpecificOutput.additionalContext;
+    assert.match(context, /Nothing is left to resume\. An error or a change the user brings/);
+    assert.match(context, /implement-protocol\.md/);
+    assert.match(context, /Spanish, the state file's LANGUAGE line/);
+    clean(over);
+  }
+});
+
+test('SessionStart: silent for another session, another source, a stopped run, a closed prune, no marker', () => {
   const active = project();
   assert.equal(compacted(active, { session_id: 'another' }), null);
   assert.equal(compacted(active, { source: 'startup' }), null);
   assert.equal(run('resume-context.js', ''), null);
   const closed = project({ marker: { status: 'complete' } });
+  assert.equal(compacted(closed, { session_id: 'another' }), null);
+  const stopped = project({ marker: { status: 'stopped' } });
+  const prune = project({ marker: { mode: 'prune', status: 'complete' } });
   const none = project({ marker: null });
-  for (const root of [closed, none]) assert.equal(compacted(root), null);
-  clean(active, closed, none);
+  for (const root of [stopped, prune, none]) assert.equal(compacted(root), null);
+  clean(active, closed, stopped, prune, none);
 });
 
 // ---------------------------------------------------------------- no-recommended.js
@@ -221,4 +242,59 @@ test('AskUserQuestion: guarded from intake on, by the draft\'s SESSION line; sil
   assert.equal(ask(none, marked), '');
   assert.equal(run('no-recommended.js', '{'), null);
   clean(intake, active, none);
+});
+
+// ---------------------------------------------------------------- session-prompt.js
+
+/** What the hook answers to a call of one of the desktop app's session tools with `prompt`: the reason it refuses with, or ''. */
+const startSession = (root, prompt, more = {}) => {
+  const out = run('session-prompt.js', { cwd: root, session_id: OWNER, tool_name: 'mcp__ccd_session__start_session', tool_input: { title: 'Fix it', prompt }, ...more });
+  return out ? out.hookSpecificOutput.permissionDecisionReason : '';
+};
+const PLAIN = 'The CSV export is empty when no filter is set. Fix it in src/export.js.';
+
+test('Session: while a run is open, a session with a prompt of its own is refused, by either name of the tool', () => {
+  const active = project();
+  const reason = startSession(active, PLAIN);
+  assert.match(reason, /Run "pause-listing" is still open here/);
+  assert.match(reason, /\/uroboros:run --part=<its draft>/);
+  assert.match(reason, /Spanish, the state file's LANGUAGE line/);
+  assert.notEqual(startSession(active, PLAIN, { tool_name: 'mcp__ccd_session__spawn_task' }), '');
+  assert.notEqual(startSession(active, 'Run /uroboros:run --part=/p/intake.md'), '', 'the command comes first: the session is given nothing else to go by');
+  const owed = project({ marker: { status: 'complete' }, state: 'LOOP REPORT: pending\n' });
+  const waiting = project({ marker: { status: 'complete' }, state: 'LOOP REPORT: waits for fix-empty-export\n' });
+  for (const root of [owed, waiting]) assert.notEqual(startSession(root, PLAIN), '');
+  clean(active, owed, waiting);
+});
+
+test('Session: a subagent is told to put what it found in its report', () => {
+  const root = project();
+  const reason = startSession(root, PLAIN, { agent_id: 'a1', agent_type: 'uroboros:uroboros-verifier' });
+  assert.match(reason, /What you found belongs in your report/);
+  assert.doesNotMatch(reason, /LANGUAGE line/);
+  clean(root);
+});
+
+test('Session: the plugin\'s own command passes, and so does a call that gives no prompt', () => {
+  const root = project();
+  for (const prompt of ['/uroboros:run --part=/p/.uroboros/parts/fix-empty-export/intake.md', '\n /uroboros:run add a search', '/uroboros:prune packages/core', '', undefined]) {
+    assert.equal(startSession(root, prompt), '', String(prompt));
+  }
+  clean(root);
+});
+
+test('Session: silent for another session, another tool, a run that is over, a prune, no run, unreadable input', () => {
+  const active = project();
+  assert.equal(startSession(active, PLAIN, { session_id: 'another' }), '');
+  assert.equal(startSession(active, PLAIN, { session_id: '' }), '');
+  assert.equal(startSession(active, PLAIN, { tool_name: 'mcp__ccd_session__mark_chapter' }), '');
+  assert.equal(run('session-prompt.js', 'not json'), null);
+  assert.equal(run('session-prompt.js', 'null'), null);
+  const delivered = project({ marker: { status: 'complete' }, state: 'LOOP REPORT: delivered\n' });
+  const earlier = project({ marker: { status: 'complete' } });
+  const stopped = project({ marker: { status: 'stopped' } });
+  const prune = project({ marker: { mode: 'prune' } });
+  const none = project({ marker: null });
+  for (const root of [delivered, earlier, stopped, prune, none]) assert.equal(startSession(root, PLAIN), '');
+  clean(active, delivered, earlier, stopped, prune, none);
 });

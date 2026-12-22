@@ -51,8 +51,8 @@ function project({ record = whole, marker = {}, repo = true, head = ['LANGUAGE: 
 }
 
 /** Ends a turn in the project; returns whether the hook held the stop back, its reason, and the marker it left. */
-function stop(root, session = SESSION) {
-  const result = spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ cwd: root, session_id: session, background_tasks: [] }), encoding: 'utf8' });
+function stop(root, session = SESSION, tasks = []) {
+  const result = spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ cwd: root, session_id: session, background_tasks: tasks }), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const marker = JSON.parse(fs.readFileSync(path.join(root, '.uroboros', 'active-run.json'), 'utf8'));
   const out = result.stdout ? JSON.parse(result.stdout) : {};
@@ -199,4 +199,96 @@ test("the check leaves the user's index and refs as they were", () => {
   assert.equal(git(root, ['status', '--porcelain']), before);
   assert.equal(git(root, ['for-each-ref']), '');
   clean(root);
+});
+
+// ---------------------------------------------------------------- the Loop Report
+
+const reported = (value) => ({ record: (tree) => [...whole(tree), `LOOP REPORT: ${value}`] });
+
+test('a closed run whose Loop Report is pending is held back until it is delivered', () => {
+  const { root, tree } = project(reported('pending'));
+  const first = stop(root);
+  assert.equal(first.blocked, true);
+  assert.match(first.reason, /LOOP REPORT: pending \(check 1\/3\)/);
+  assert.match(first.reason, /If the report is already in this conversation, only set the line/);
+  assert.match(first.reason, /Spanish, the state file's LANGUAGE line/);
+  assert.equal(first.marker.close_checked, `${tree}/${tree}/${tree}`);
+  fs.writeFileSync(path.join(root, STATE), fs.readFileSync(path.join(root, STATE), 'utf8').replace('pending', 'delivered'));
+  assert.equal(stop(root).blocked, false);
+  clean(root);
+});
+
+test('a run that waits for a part is not held, and its report is asked for once the part is over', () => {
+  const { root, tree } = project(reported('waits for fix-empty-export'));
+  // The command that watches the parts is in flight: the record is checked all the same, on the tree the run closed on.
+  const shell = [{ type: 'shell' }];
+  const first = stop(root, SESSION, shell);
+  assert.equal(first.blocked, false);
+  assert.equal(first.marker.close_checked, `${tree}/${tree}/${tree}`);
+  // The user worked on while the run waited: the record was checked when it closed, and only the report is owed now.
+  write(root, 'src/app.js', 'export const a = 2;\n');
+  fs.writeFileSync(path.join(root, STATE), fs.readFileSync(path.join(root, STATE), 'utf8').replace('waits for fix-empty-export', 'pending\r'));
+  assert.equal(stop(root, SESSION, shell).blocked, false, 'nothing is asked for while something of the run is in flight');
+  const { blocked, reason } = stop(root);
+  assert.equal(blocked, true);
+  assert.match(reason, /LOOP REPORT: pending/);
+  assert.doesNotMatch(reason, /does not check out/);
+  clean(root);
+});
+
+test('a record that does not hold comes before a report that is owed, and both share the three times', () => {
+  const { root } = project({ record: () => ['LOOP REPORT: pending'] });
+  assert.match(stop(root).reason, /no closing record line for: review, gate, verification/);
+  stop(root);
+  assert.match(stop(root).reason, /last time the close is held back/);
+  assert.equal(stop(root).blocked, false);
+  clean(root);
+});
+
+test('a closing record that does not say where the Loop Report is does not hold in a run that keeps ERRORS; an earlier version\'s does', () => {
+  const now = project({ head: ['LANGUAGE: Spanish', 'ERRORS: none'] });
+  assert.match(stop(now.root).reason, /no closing record line for: Loop Report/);
+  const heading = project({ head: ['LANGUAGE: Spanish', '## ERRORS', '- O1'] });
+  assert.equal(stop(heading.root).blocked, true);
+  const joint = project({ record: (tree) => [...whole(tree), 'JOINT REPORT: pending'] });
+  assert.equal(stop(joint.root).blocked, false, 'that is how earlier versions said the run waits for its parts');
+  clean(now.root, heading.root, joint.root);
+});
+
+test('a worktree Claude Code keeps inside the project is not a change of the run', () => {
+  const { root, tree } = project();
+  git(root, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'base']);
+  git(root, ['worktree', 'add', '-q', '-b', 'fix-empty-export', '.claude/worktrees/fix-empty-export']);
+  const inside = snapshot(root);
+  assert.notEqual(inside, tree, 'git takes the worktree as an entry of the tree');
+  write(root, STATE, ['## Closing record', ...whole(inside), ''].join('\n'));
+  git(path.join(root, '.claude/worktrees/fix-empty-export'), ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'the part']);
+  assert.equal(stop(root).blocked, false);
+  clean(root);
+});
+
+// The commands the orchestrator takes a snapshot with, as the loop protocol writes them.
+const protocol = fs.readFileSync(path.resolve(__dirname, '..', 'references', 'loop-protocol.md'), 'utf8');
+const snapshotBlock = (/```\r?\n(idx=[\s\S]*?)```/.exec(protocol) || [])[1];
+const bash = (cwd, script) => spawnSync('bash', ['-c', script], { cwd, encoding: 'utf8' });
+const hasBash = bash(os.tmpdir(), 'git --version').status === 0;
+
+test("the protocol's snapshot leaves out the worktree of a part, with work in it and ignored or not", { skip: !hasBash && 'no bash with git' }, () => {
+  assert.ok(snapshotBlock, 'the loop protocol holds the snapshot commands');
+  for (const ignored of [false, true]) {
+    const { root } = project();
+    if (ignored) write(root, '.gitignore', '.claude/worktrees/\n');
+    git(root, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'base']);
+    git(root, ['worktree', 'add', '-q', '-b', 'fix-empty-export', '.claude/worktrees/fix-empty-export']);
+    write(root, '.claude/worktrees/fix-empty-export/src/export.js', 'export const b = 1;\n');
+    const before = git(root, ['status', '--porcelain']);
+    const taken = bash(root, snapshotBlock);
+    assert.equal(taken.status, 0, taken.stderr);
+    const files = git(root, ['ls-tree', '-r', '--name-only', taken.stdout.trim()]).split('\n');
+    assert.ok(files.includes('src/app.js'));
+    assert.deepEqual(files.filter((file) => file.startsWith('.claude/')), [], `ignored: ${ignored}`);
+    assert.equal(git(root, ['status', '--porcelain']), before);
+    assert.ok(fs.existsSync(path.join(root, '.claude/worktrees/fix-empty-export/src/export.js')));
+    clean(root);
+  }
 });
