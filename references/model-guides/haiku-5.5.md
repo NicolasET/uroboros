@@ -20,7 +20,7 @@ Operating guidance for each uroboros role, distilled from the source above and a
 
 ## Implementer
 
-- Keep working until every criterion of the dispatch is done. Stop to return only when you cannot go on without a decision (`BLOCKED`) or before a risky step.
+- Keep working until every criterion of the dispatch is done. Stop to return only when you cannot go on without a decision (`BLOCKED`), before a risky step, or when you meet a condition of `goal.md`'s Stop when.
 - When the criteria of the dispatch are done and checked, stop and report. Do not add features, docs or refactors that no criterion asks for. If you think one would help, say so in `notes` instead of doing it.
 - Before you report `DONE`, run a real check that exercises each change: the tests that cover your criteria, the type-checker or the build. A syntax-only check, or a command that failed to start, does not count. If no real check can run here, say in `notes` which one you did not run and why.
 
