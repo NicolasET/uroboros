@@ -23,38 +23,38 @@ Intake's step 2 records the run's level (`LEVEL`) before any of these, so every 
 
 **Recommended choices.** Two kinds of question mark options, and no other (question protocol, No option is recommended): the family and effort questions that settle a role's choice — at its first use, in the `--auto` calls after intake's step 2, or before a split (First use) — and the question that offers to raise a role's choice, which marks as that section says (loop protocol, A choice that proves too low). The mark is the word for "recommended" in the user's language, in parentheses, at the end of the label; the options are not reordered. A role's family and effort questions mark by the run's level (`LEVEL`, intake protocol, step 2; for a split idea, parts protocol, P2): the family question marks the family the second table gives the role at that level, and the effort question marks the rung of the family the user chose. A family's rung is the effort of its row at that level, with `low` read as `medium` on a release newer than the one measured (*A release newer than the one measured*, below). The project's model record can move it, down to `low` included (*The project's model record*, below).
 
-`*` = measured in the testbed, at levels 3 and 4. How both tables were derived: README, *Which model the question marks*.
+`*` = measured in the testbed: level 4 for every role, level 3 for the implementer alone. How both tables were derived: README, *Which model the question marks*.
 
 | Role · family | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Refuter · Sonnet | low | low | low* | low* | medium |
-| Refuter · Opus | low | medium | medium | medium* | high |
-| Refuter · Haiku | low | low | low* | low* | medium |
-| Reviewer · Sonnet | low | low | medium | high | xhigh |
+| Refuter · Sonnet | low | low | low | low* | medium |
+| Refuter · Opus | low | low | low | low* | medium |
+| Refuter · Haiku | low | medium | high | xhigh | xhigh |
+| Reviewer · Sonnet | low | low | medium | high* | xhigh |
 | Reviewer · Opus | low | medium | medium | medium* | high |
-| Reviewer · Haiku | low | low | low* | high* | xhigh |
-| Implementer · Sonnet | low | low | medium | high* | xhigh |
-| Implementer · Opus | low | medium | medium* | medium* | high |
-| Implementer · Haiku | low | low | low* | low* | medium |
-| Verifier · Sonnet | low | low | low* | xhigh* | xhigh |
-| Verifier · Opus | low | medium | medium | medium* | high |
-| Verifier · Haiku | medium | medium | medium* | xhigh* | xhigh |
+| Reviewer · Haiku | low | low | medium | high | xhigh |
+| Implementer · Sonnet | low | low | medium | high | xhigh |
+| Implementer · Opus | low | medium | medium | medium* | high |
+| Implementer · Haiku | low | low | medium* | high* | xhigh |
+| Verifier · Sonnet | low | low | low | low* | medium |
+| Verifier · Opus | low | low | low | low* | medium |
+| Verifier · Haiku | low | medium | high | xhigh* | xhigh |
 | Every role · Fable | medium | medium | medium | medium | high |
 
 | Role | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Refuter | Sonnet | Sonnet | Sonnet* | Sonnet* | Sonnet |
-| Reviewer | Sonnet | Sonnet | Sonnet | Sonnet | Opus |
+| Refuter | Sonnet | Sonnet | Sonnet | Sonnet* | Sonnet |
+| Reviewer | Sonnet | Sonnet | Sonnet | Sonnet* | Opus |
 | Implementer | Sonnet | Sonnet | Sonnet | Opus* | Opus |
-| Verifier | Sonnet | Sonnet | Sonnet* | Opus* | Opus |
+| Verifier | Sonnet | Sonnet | Sonnet | Sonnet* | Sonnet |
 
 - **The effort question marks one effort, the chosen family's.** It is asked once the role's family is settled — the answer to the family question, after any question *An exact version* needs — so it marks one option: that family's rung at the run's level, whichever family was chosen, Haiku included. The family question still marks one family, never Haiku.
 - **The mark names no family.** On the effort question as on the family question, the mark is the word for "recommended" alone — `medium (recommended)`, `medium (recomendado)`. The question hook refuses an effort mark that names a family or adds any other word, a second mark, and a marked effort question in the call that asks a family.
 - **A family answer that already gives the effort** — "Other" with `opus high`, or a per-phase mapping with its efforts (*Reviewer*, below) — settles both: the effort question is not asked. A mapping that names families without their efforts gets one effort question per family it names, each saying which phases it covers and marking that family's rung.
 - **The project's model record** (intake protocol, Project records) moves efforts only: the family marked stays the table's. For each family, read the role's latest entry at the run's level whose `<release>` is the one that family's alias resolves to now (Model guides). Its effort mark starts from the effort the entry ran on: after `short`, one effort above it; after `slack`, one effort below it; after `enough`, the entry's effort when it is above the family's rung at that level — a raise that worked is kept — otherwise the rung. Never below `low`, and never `max`: `xhigh` instead.
 - **The mark is the label, and nothing else.** The marked option carries the same description as every other option: what the family is, or what the effort does. Neither the question nor any option says what the mark rests on, whether its rung was measured, or which level the run has. That is documented once, in the README (*Which model the question marks*).
-- **A release newer than the one measured.** Each family's row rests on one release: Sonnet 5.5, Opus 5.5 and Haiku 5.5 from the testbed, Fable 5.2 from the guide. When the family's latest release, by the model list in your environment context, is newer, both questions still mark, and a rung of `low` becomes `medium`: `low` was measured on the older release, an effort does not mean the same on the next one, and `medium` is where Anthropic starts Opus 5.6 and Sonnet 5.6. Every other rung, and the family marked, stay as the tables give them.
-- **The orchestrator** is never asked: it runs on the session's model, and the ladder has no row for it. The setting that fits it: Sonnet · high or Opus · low at levels 1 to 3, Opus · medium at levels 4 and 5. Opus · low is only for Opus 5.5, the release it was measured on: on a newer Opus — the one this session runs on or, when it runs on another family, the latest by the model list in your environment context — name Opus · medium in its place, at every level, for the reason above. Intake names it in one line (intake protocol, step 2).
+- **A release newer than the one measured.** Each family's row rests on one release: Sonnet 5.6, Opus 5.6 and Haiku 5.5 from the testbed, Fable 5.2 from the guide. When the family's latest release, by the model list in your environment context, is newer, both questions still mark, and a rung of `low` becomes `medium`: `low` was measured on the older release, an effort does not mean the same on the next one, and `medium` is where Anthropic starts Opus 5.6 and Sonnet 5.6. Every other rung, and the family marked, stay as the tables give them.
+- **The orchestrator** is never asked: it runs on the session's model, and the ladder has no row for it. The setting that fits it: Sonnet · medium at levels 1 to 4, Opus · medium at level 5. Intake names it in one line (intake protocol, step 2).
 
 **How a choice is dispatched.** Each role is one agent — `uroboros-reviewer`, `uroboros-implementer`, `uroboros-verifier` (plugin-scoped name, e.g. `uroboros:uroboros-reviewer`) — that carries no instructions of its own. On every Agent call pass the chosen family alias (`fable`, `opus`, `sonnet`, `haiku`) as the call's `model` — it resolves to the latest release of that family — and the chosen effort as its `effort`, and make the first line of the prompt `INSTRUCTIONS: ${CLAUDE_PLUGIN_ROOT}/references/reviewer-instructions.md` (or `implementer-instructions.md`, `verifier-instructions.md`). If this session's Agent tool has no `effort` parameter (Claude Code before 2.1.292), stop before the first dispatch and say which version the plugin needs; never dispatch on an agent's own effort instead.
 

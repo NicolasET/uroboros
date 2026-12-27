@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.21.0 — 2026-12-27
+
+The marks rested on Sonnet 5.5 and Opus 5.5, and since 1.20.0 every rung of `low` was read as `medium` on the 5.6 releases, which nobody had measured. The testbed has now measured the four roles and the orchestrator on Sonnet 5.6, Opus 5.6 and Haiku 5.5, at four efforts, five runs per case, on uroboros 1.20.0 ([`results/matrix`](https://github.com/NicolasET/uroboros-testbed/tree/main/results/matrix)).
+
+- **The pause-listing feature is level 4, not 3.** Earlier tables had it at level 3; intake recorded it as large and hard in 52 of the matrix's 60 full runs, for who may change a listing's status. So the refuter, the reviewer and the verifier are measured at level 4 alone, on two features, and their level 3 is derived; the implementer is measured at both.
+- **The verifier is Sonnet at every level.** It was Opus at levels 4 and 5. On Sonnet its effort is `low` at level 4 and `medium` at 5, where both were `xhigh`: at low it caught all 14 planted defects in all five runs of each, as Opus at medium did, at $0.43 a run against $0.69. Every other family marked stays.
+- **The reviewer keeps its efforts on Sonnet and Opus**, and Sonnet at `high` on level 4 is now measured: low missed a planted defect in 4 of 105 reviews, medium in 1, high in none.
+- **The refuter and the verifier on Opus** are `low` through level 4 and `medium` at 5.
+- **The implementer keeps its marks on Sonnet and Opus.** Nearly every run passed at every effort, so its eval chose only one of them. Two rungs, Sonnet at level 4 and Opus at level 3, lose the `*`.
+- **Haiku's rungs** changed in every role. It is still never marked as a family.
+- **`low` is `low` again on Sonnet 5.6 and Opus 5.6.** *A release newer than the one measured* now names them as the releases measured, and applies from the next one. (`references/model-protocol.md`.)
+- **The derivation.** Each level below 4 is one effort under the next; Opus at levels 2 and 3 is `medium` unless its level 4 is lower. What a reviewer reports on a clean copy is published and decides no mark. (README, *Which model the question marks*.)
+- **The orchestrator's setting** is Sonnet at medium at levels 1 to 4 and Opus at medium at level 5. The run named Sonnet at high or Opus at levels 1 to 3, and Opus at medium at 4. Ten whole runs of two ideas, at levels 2 and 4, lost nothing, at the lowest cost.
+- **The verifier agent's frontmatter** follows its mark at level 4: Sonnet at low. CONTRIBUTING, item 6, names the testbed's model matrix instead of its grid.
+- **Limits.** Two features at most per role, five runs per case. Only the refuter's setting is shown to be at most 5 points behind the best; the implementer and the orchestrator have five runs per level and setting.
+- **Not exercised by a live run:** a run that asks its model questions with the new marks.
+
 ## 1.20.0 — 2026-12-21
 
 Opus 5.6 and Sonnet 5.6 came out on 2026-12-21, and from Claude Code 2.1.354 the `opus` and `sonnet` aliases run them. The marks were tied to the releases the testbed measured, so that day "(recommended)" disappeared from the family question and from the effort question of both families, and roles on either release ran without a model guide.
