@@ -21,7 +21,8 @@
 const { findRunRoot, readMarker, languageNote } = require('./run-marker');
 const { reportOwed } = require('./close-check');
 
-const SESSION_TOOL = /^mcp__ccd_session__(?:start_session|spawn_task)$/;
+// hooks.json calls this hook for these names, and tests/hooks.test.js checks that the two agree.
+const SESSION_TOOLS = ['mcp__ccd_session__start_session', 'mcp__ccd_session__spawn_task'];
 const PLUGIN_COMMAND = /^\s*\/uroboros:(?:run|prune)\b/;
 
 function quiet() {
@@ -55,7 +56,7 @@ process.stdin.on('end', () => {
     return;
   }
   const prompt = input && input.tool_input ? input.tool_input.prompt : undefined;
-  if (!input || typeof input.tool_name !== 'string' || !SESSION_TOOL.test(input.tool_name) || typeof prompt !== 'string' || !prompt.trim() || PLUGIN_COMMAND.test(prompt)) {
+  if (!input || !SESSION_TOOLS.includes(input.tool_name) || typeof prompt !== 'string' || !prompt.trim() || PLUGIN_COMMAND.test(prompt)) {
     quiet();
     return;
   }

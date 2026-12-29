@@ -203,6 +203,7 @@ test("the check leaves the user's index and refs as they were", () => {
 
 // ---------------------------------------------------------------- the Loop Report
 
+const UNSAID = /has no LOOP REPORT line below its last CLOSE VERIFICATION \(check 1\/3\)/;
 const reported = (value) => ({ record: (tree) => [...whole(tree), `LOOP REPORT: ${value}`] });
 
 test('a closed run whose Loop Report is pending is held back until it is delivered', () => {
@@ -210,7 +211,7 @@ test('a closed run whose Loop Report is pending is held back until it is deliver
   const first = stop(root);
   assert.equal(first.blocked, true);
   assert.match(first.reason, /LOOP REPORT: pending \(check 1\/3\)/);
-  assert.match(first.reason, /If the report is already in this conversation, only set the line/);
+  assert.match(first.reason, /If the report of this close is already in this conversation, only set the line/);
   assert.match(first.reason, /Spanish, the state file's LANGUAGE line/);
   assert.equal(first.marker.close_checked, `${tree}/${tree}/${tree}`);
   fs.writeFileSync(path.join(root, STATE), fs.readFileSync(path.join(root, STATE), 'utf8').replace('pending', 'delivered'));
@@ -247,12 +248,47 @@ test('a record that does not hold comes before a report that is owed, and both s
 
 test('a closing record that does not say where the Loop Report is does not hold in a run that keeps ERRORS; an earlier version\'s does', () => {
   const now = project({ head: ['LANGUAGE: Spanish', 'ERRORS: none'] });
-  assert.match(stop(now.root).reason, /no closing record line for: Loop Report/);
+  assert.match(stop(now.root).reason, UNSAID);
   const heading = project({ head: ['LANGUAGE: Spanish', '## ERRORS', '- O1'] });
   assert.equal(stop(heading.root).blocked, true);
   const joint = project({ record: (tree) => [...whole(tree), 'JOINT REPORT: pending'] });
   assert.equal(stop(joint.root).blocked, false, 'that is how earlier versions said the run waits for its parts');
   clean(now.root, heading.root, joint.root);
+});
+
+test('a reopened run owes the report of its last close: the line of an earlier one, or of an earlier version, does not stand for it', () => {
+  // Closed, reported and reopened: the second close forgets the line, and the first one's says "delivered".
+  const again = (...lines) => (tree) => [...whole(tree), 'LOOP REPORT: delivered', '', '## Closing record', ...whole(tree), ...lines];
+  const forgot = project({ record: again() });
+  const { blocked, reason } = stop(forgot.root);
+  assert.equal(blocked, true);
+  assert.match(reason, UNSAID);
+  assert.doesNotMatch(reason, /back to "active"/, 'nothing is run again for a line');
+  const owed = project({ record: again('LOOP REPORT: pending') });
+  assert.match(stop(owed.root).reason, /LOOP REPORT: pending/);
+  const delivered = project({ record: again('LOOP REPORT: delivered') });
+  assert.equal(stop(delivered.root).blocked, false);
+  // A run an earlier version left waiting for its parts, wherever its line is, once this version writes its own.
+  const resumed = project({ record: (tree) => [...whole(tree), 'LOOP REPORT: pending', 'JOINT REPORT: pending'] });
+  assert.match(stop(resumed.root).reason, /LOOP REPORT: pending/);
+  // The same run reopened here after its joint report: that line is of the first close.
+  const joint = project({ head: ['UROBOROS: 1.21.0; resumed on 1.22.0 at round 4'], record: (tree) => [...whole(tree), 'JOINT REPORT: done', ...whole(tree)] });
+  assert.match(stop(joint.root).reason, UNSAID);
+  clean(forgot.root, owed.root, delivered.root, resumed.root, joint.root);
+});
+
+test('a run whose version says where its Loop Report is has to say it, with or without ERRORS; one of an earlier version does not', () => {
+  const closes = (version) => project({ head: [`UROBOROS: ${version}`, 'LANGUAGE: Spanish'] });
+  for (const version of ['1.21.1', '1.22.0', '2.0.0', '1.20.0; resumed on 1.22.0 at round 2']) {
+    const { root } = closes(version);
+    assert.match(stop(root).reason, UNSAID, version);
+    clean(root);
+  }
+  for (const version of ['1.15.0', '1.21.0', 'before 0.16.1; resumed on 1.21.0 at round 2']) {
+    const { root } = closes(version);
+    assert.equal(stop(root).blocked, false, version);
+    clean(root);
+  }
 });
 
 test('a worktree Claude Code keeps inside the project is not a change of the run', () => {
@@ -291,4 +327,28 @@ test("the protocol's snapshot leaves out the worktree of a part, with work in it
     assert.ok(fs.existsSync(path.join(root, '.claude/worktrees/fix-empty-export/src/export.js')));
     clean(root);
   }
+});
+
+test("the protocol's comparisons leave the worktrees out: of a tree an earlier version took, and without snapshots", { skip: !hasBash && 'no bash with git' }, () => {
+  const { root } = project();
+  git(root, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'base']);
+  git(root, ['add', 'src']);
+  git(root, ['worktree', 'add', '-q', '-b', 'fix-empty-export', '.claude/worktrees/fix-empty-export']);
+  const before = snapshot(root);
+  write(root, 'src/app.js', 'export const a = 2;\n');
+  write(root, 'src/new.js', 'export const n = 1;\n');
+  const now = bash(root, snapshotBlock).stdout.trim();
+  assert.match(git(root, ['diff', '--name-status', before, now]), /^D\t\.claude\/worktrees\/fix-empty-export$/m, 'without the exclusion the worktree reads as deleted');
+  // Every command between backticks that compares two recorded trees, or that stands in for a snapshot.
+  const commands = [...protocol.matchAll(/`(git (?:diff|ls-files|status)\b[^`]*)`/g)].map((m) => m[1]);
+  const compares = commands.filter((command) => /<[^>]+> <[^>]+>/.test(command));
+  const stands = commands.filter((command) => !command.includes('<') && command.includes(' --'));
+  assert.ok(compares.length >= 4 && stands.length >= 2, commands.join('\n'));
+  for (const command of [...compares, ...stands]) {
+    const { status, stdout, stderr } = bash(root, command.replace(/<[^>]+> <[^>]+>/, `${before} ${now}`));
+    assert.equal(status, 0, `${command}: ${stderr}`);
+    assert.doesNotMatch(stdout, /worktrees/, command);
+    assert.match(stdout, /src\/(?:app|new)\.js/, command);
+  }
+  clean(root);
 });

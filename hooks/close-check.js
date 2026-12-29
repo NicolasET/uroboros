@@ -42,14 +42,18 @@ function readState(root, run) {
 
 /**
  * Where the Loop Report of a closed run is, by its state file's text (loop protocol, Closing the run): 'pending' — not delivered
- * yet — 'waits for' — a part of the run is still working — or 'delivered'; the last line counts, since a reopened run writes
- * another. `JOINT REPORT: pending` is what earlier versions wrote for 'waits for'. '' without a line that reads as one of them.
+ * yet — 'waits for' — a part of the run is still working — or 'delivered'. A reopened run writes a whole record again, so the
+ * line counts only below the last `CLOSE VERIFICATION`: above it, it is the report of an earlier close. `JOINT REPORT` is what
+ * earlier versions wrote for a run with parts, without saying where: it is read only where no `LOOP REPORT` was ever written,
+ * and its place matters only once the run has closed twice. '' without a line that counts.
  */
 function reportState(stateText) {
-  const lines = [...stateText.matchAll(/^(?:LOOP REPORT: (pending|waits for|delivered)|JOINT REPORT: (pending|done))\b/gm)];
-  if (!lines.length) return '';
-  const [, report, joint] = lines[lines.length - 1];
-  return report || (joint === 'pending' ? 'waits for' : 'delivered');
+  const closes = [...stateText.matchAll(/^CLOSE VERIFICATION:/gm)].map((line) => line.index);
+  const report = [...stateText.matchAll(/^LOOP REPORT: (pending|waits for|delivered)\b/gm)].pop();
+  if (report) return closes.length && report.index < closes.pop() ? '' : report[1];
+  const joint = [...stateText.matchAll(/^JOINT REPORT: (pending|done)\b/gm)].pop();
+  if (!joint || (closes.length > 1 && joint.index < closes.pop())) return '';
+  return joint[1] === 'pending' ? 'waits for' : 'delivered';
 }
 
 /** Whether the run is closed and its report not delivered, so it is not over: 'pending', 'waits for', or '' when it is not so. */
@@ -69,21 +73,33 @@ function closingRecord(stateText) {
   return record;
 }
 
-// The first version whose runs write a closing record.
+// A run closes as its own version asked: a session resumed after an update would otherwise be held back for lines nobody was
+// asked to write. So: the first version whose runs write a closing record, and the last one whose record says nothing of the
+// Loop Report.
 const FIRST_WITH_RECORD = [1, 15, 0];
+const LAST_WITHOUT_REPORT = [1, 21, 0];
+
+/** The version the run last ran on, as [major, minor, patch]: the last one on the state file's `UROBOROS:` line (intake protocol); null without one. */
+function versionOf(stateText) {
+  const line = /^UROBOROS:(.*)$/m.exec(stateText);
+  const versions = line ? line[1].match(/\d+\.\d+\.\d+/g) : null;
+  return versions ? versions.pop().split('.').map(Number) : null;
+}
+
+function earlier(version, than) {
+  const i = version.findIndex((n, k) => n !== than[k]);
+  return i >= 0 && version[i] < than[i];
+}
 
 /**
- * Whether the run last ran on a version that wrote no closing record: the last version on the state file's `UROBOROS:` line
- * (intake protocol) is earlier than FIRST_WITH_RECORD. Such a run closed as its own version asked, and a session resumed after
- * an update would otherwise be held back for lines nobody was asked to write. No line, or no version on it, is not such a run.
+ * Whether a closed run does not say where its Loop Report is and should: its version writes the line, or the state file shows
+ * that it does — it keeps `ERRORS`, or an earlier close wrote one.
  */
-function closedBeforeTheRecord(stateText) {
-  const line = /^UROBOROS:(.*)$/m.exec(stateText.replace(/\r/g, ''));
-  const versions = line ? line[1].match(/\d+\.\d+\.\d+/g) : null;
-  if (!versions) return false;
-  const last = versions[versions.length - 1].split('.').map(Number);
-  for (let i = 0; i < 3; i++) if (last[i] !== FIRST_WITH_RECORD[i]) return last[i] < FIRST_WITH_RECORD[i];
-  return false;
+function reportUnsaid(root, run) {
+  const state = run.status === 'complete' ? readState(root, run) : null;
+  if (!state || reportState(state.text)) return false;
+  const version = versionOf(state.text);
+  return Boolean(version && earlier(LAST_WITHOUT_REPORT, version)) || /^(?:(?:#+ *)?ERRORS\b|LOOP REPORT:)/m.test(state.text);
 }
 
 function git(root, args, env = {}) {
@@ -132,11 +148,10 @@ function closeProblems(root, run) {
   const state = readState(root, run);
   if (!state) return [];
   const { stateFile, text: stateText } = state;
-  if (closedBeforeTheRecord(stateText)) return [];
+  const version = versionOf(stateText);
+  if (version && earlier(version, FIRST_WITH_RECORD)) return [];
   const record = closingRecord(stateText);
   const missing = Object.keys(record).filter((step) => record[step] === null);
-  // A state file with `ERRORS` comes from a version whose closing record says where the Loop Report is.
-  if (!reportState(stateText) && /^(?:#+ *)?ERRORS\b/m.test(stateText)) missing.push('Loop Report');
   if (missing.length) {
     return [`${stateFile} has no closing record line for: ${missing.join(', ')} (loop protocol, Closing the run, gives the lines and when each is true)`];
   }
@@ -160,4 +175,4 @@ function recordKey(root, run) {
   return state && Object.values(record).every(Boolean) ? Object.values(record).join('/') : '';
 }
 
-module.exports = { closingRecord, closeProblems, recordKey, reportState, reportOwed };
+module.exports = { closingRecord, closeProblems, recordKey, reportState, reportOwed, reportUnsaid };

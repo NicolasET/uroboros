@@ -267,6 +267,17 @@ test('Session: while a run is open, a session with a prompt of its own is refuse
   clean(active, owed, waiting);
 });
 
+test('Session: hooks.json calls the hook for the tools it refuses, no more and no fewer', () => {
+  const calls = JSON.parse(fs.readFileSync(hook('hooks.json'), 'utf8')).hooks.PreToolUse.filter((entry) => entry.hooks.some((h) => h.command.includes('session-prompt.js')));
+  assert.equal(calls.length, 1);
+  const matched = calls[0].matcher.split('|').sort();
+  const read = [...new Set(fs.readFileSync(hook('session-prompt.js'), 'utf8').match(/mcp__\w+/g))].sort();
+  assert.deepEqual(matched, read);
+  const active = project();
+  for (const name of matched) assert.notEqual(startSession(active, PLAIN, { tool_name: name }), '', name);
+  clean(active);
+});
+
 test('Session: a subagent is told to put what it found in its report', () => {
   const root = project();
   const reason = startSession(root, PLAIN, { agent_id: 'a1', agent_type: 'uroboros:uroboros-verifier' });
