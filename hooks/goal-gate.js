@@ -29,6 +29,10 @@
 // never waits for it. The orchestrator is asked to do it at the close; this is
 // for the close that did not.
 //
+// A line of the product a run broke on purpose to try its tests, and that an
+// interrupted script left broken, is put back at every turn end of the session,
+// whatever the run's state (scripts/mutate.js): it must never reach the user.
+//
 // The reason it gives is English and names the run's language, so the
 // relaunched orchestrator keeps writing to the user in it.
 
@@ -53,6 +57,24 @@ function removeRunTemp(cwd) {
   } catch (_) {
     // the folder stays; the project's next run or prune empties it before it uses it
   }
+}
+
+/**
+ * Puts back a line of the product that scripts/mutate.js broke on purpose and did not live to put back. Returns what to tell the
+ * orchestrator — `restored` when it was put back or is not there any more, `left` when it could not be —, both empty when there was nothing or on any doubt.
+ */
+function putBackMutation(cwd) {
+  try {
+    const { undo, SAID } = require(path.join(__dirname, '..', 'scripts', 'mutate.js'));
+    const result = undo(cwd);
+    const { state, file, original } = result;
+    if (state === 'restored') return { restored: ` A mutation an interrupted command had left in ${file} was put back: run the mutations again (implement protocol, Mutations).`, left: '' };
+    if (state === 'gone') return { restored: ` ${SAID.gone(result)}.`, left: '' };
+    if (state === 'left') return { restored: '', left: `${file} still holds a line a mutation broke on purpose, and it could not be put back: put it right by hand from ${original}, then run scripts/mutate.js with "done" (implement protocol, Mutations)` };
+  } catch (_) {
+    // the record stays; a resume tries again
+  }
+  return { restored: '', left: '' };
 }
 
 const WAIT_TYPES = new Set(['subagent', 'shell']);
@@ -96,7 +118,10 @@ process.stdin.on('end', () => {
   }
 
   if (!run || (run.status !== 'active' && run.status !== 'complete')) {
-    if (run && run.status === 'stopped' && sessionId && run.session_id === sessionId) removeRunTemp(cwd);
+    if (run && run.status === 'stopped' && sessionId && run.session_id === sessionId) {
+      putBackMutation(cwd);
+      removeRunTemp(cwd);
+    }
     allow();
     return;
   }
@@ -119,6 +144,8 @@ process.stdin.on('end', () => {
     allow();
     return;
   }
+
+  const mutation = putBackMutation(cwd);
 
   // A subagent or a background command in flight will wake the session when
   // it ends: allow the stop without spending a relaunch. A closed run that
@@ -144,7 +171,7 @@ process.stdin.on('end', () => {
       allow();
       return;
     }
-    const problems = checked ? [] : closeProblems(cwd, run);
+    const problems = checked ? [] : [...(isRun && mutation.left ? [mutation.left] : []), ...closeProblems(cwd, run)];
     if (problems.length || owed) run.close_blocks = blocks + 1;
     if (!problems.length && key) run.close_checked = key;
     try {
@@ -174,7 +201,7 @@ process.stdin.on('end', () => {
       (run.close_blocks >= CLOSE_BLOCKS
         ? ` This is the last time the close is held back: if the run closes as it is, tell the user plainly what it closes without.`
         : '');
-    process.stdout.write(JSON.stringify({ decision: 'block', reason: closeReason + languageNote(cwd, run) }));
+    process.stdout.write(JSON.stringify({ decision: 'block', reason: closeReason + mutation.restored + languageNote(cwd, run) }));
     process.exit(0);
     return;
   }
@@ -218,6 +245,6 @@ process.stdin.on('end', () => {
       `record and set status "complete" in .uroboros/active-run.json (loop protocol, Closing the run); if you must stop (round cap ` +
       `exhausted, unrecoverable error), set status "stopped" and report to ` +
       `the user.`;
-  process.stdout.write(JSON.stringify({ decision: 'block', reason: reason + languageNote(cwd, run) }));
+  process.stdout.write(JSON.stringify({ decision: 'block', reason: reason + mutation.restored + (mutation.left ? ` ${mutation.left}.` : '') + languageNote(cwd, run) }));
   process.exit(0);
 });

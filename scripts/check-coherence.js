@@ -359,6 +359,9 @@ const checkTempFolderRule = () => sharedSentence("**The run's temporary folder.*
 /** The roles that write tests are told the same thing about what a test leaves outside the project. */
 const checkNothingLeftRule = () => sharedSentence('**Nothing left behind.**', 'filling the disk.');
 
+/** The reviewer, who chooses what to break, and the prune maker, who breaks it, mean the same by a mutation. */
+const checkMutationSentence = () => sharedSentence('A mutation is the smallest change', 'which tests notice.');
+
 /** Keys of the report templates whose value is an enum `<a | b>`, with the union of their values. */
 function reportEnums() {
   const enums = new Map();
@@ -574,6 +577,7 @@ const CHECKS = [
   ['every record a role reads is one a protocol names', checkRoleRecords],
   ['one temporary-folder sentence in the role contracts that carry it', checkTempFolderRule],
   ['one nothing-left-behind sentence in the role contracts that carry it', checkNothingLeftRule],
+  ['one mutation sentence in the role contracts that carry it', checkMutationSentence],
   ['JSON parses', checkJson],
   ['hooks and scripts pass node --check', checkHookSyntax],
   ['hooks.json runs scripts that exist', checkHookCommands],

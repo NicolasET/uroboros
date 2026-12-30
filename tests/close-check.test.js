@@ -135,6 +135,24 @@ test("a gate that passed on another tree than the review's holds the close back"
   clean(root);
 });
 
+test('a run whose rounds narrow the gate says before it closes whether its tests notice broken code', () => {
+  const head = (...lines) => project({ head: ['LANGUAGE: Spanish', '- **ROUND GATE:**', '  - `npm test` → `npx jest --findRelatedTests <files>`', ...lines] });
+  const cases = [
+    [[], /does not say whether the tests notice when the code is wrong/],
+    [['### Mutations', '- AC-1: src/app.js:1 `a = 1` → `a = 2` — to try', '### Notes'], /still has mutations "to try"/],
+    [['### Mutations', 'on tree abc1234', '- AC-1: src/app.js:1 `a = 1` → `a = 2` — noticed', '### Notes', 'one more thing to try']],
+    [['MUTATIONS: none — no test command']],
+  ];
+  for (const [lines, problem] of cases) {
+    const { root } = head(...lines);
+    const { blocked, reason } = stop(root);
+    assert.equal(blocked, Boolean(problem), lines.join('\n'));
+    if (problem) assert.match(reason, problem);
+    clean(root);
+  }
+  // The other cases of this file have no ROUND GATE: an earlier version's run is asked for nothing.
+});
+
 test('a reopened run is read by its last record, and the other forms of the lines are accepted', () => {
   const { root, tree } = project();
   write(root, 'src/app.js', 'export const a = 2;\n');

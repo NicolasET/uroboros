@@ -138,6 +138,13 @@ function changedBetween(root, from, to) {
   return out.split('\n').filter(Boolean).map((line) => ({ status: line[0], file: line.slice(1).trim() }));
 }
 
+/** What the state file records of its mutations: the text under its last `### Mutations`, '' for `MUTATIONS: none`, null when it says nothing. */
+function mutations(stateText) {
+  const sections = stateText.split(/^(?=\W*#+ )/m).filter((section) => /^\W*#+ Mutations\b/.test(section));
+  if (sections.length) return sections[sections.length - 1];
+  return /^\W*MUTATIONS:/m.test(stateText) ? '' : null;
+}
+
 const named = (files) => files.slice(0, 5).map((f) => f.file).join(', ') + (files.length > 5 ? ` and ${files.length - 5} more` : '');
 
 /**
@@ -159,6 +166,15 @@ function closeProblems(root, run) {
   const sinceReview = changedBetween(root, record.review, record.gate);
   if (sinceReview && sinceReview.length) {
     problems.push(`the gate's tree (${record.gate}) and the review's (${record.review}) differ in ${named(sinceReview)}: the gate that counts is the one run on the tree the review returned CLEAN for`);
+  }
+  // A run that narrows its rounds' gate is one whose version tries mutations: an earlier version's was never asked for them.
+  if (/^\W*ROUND GATE:/m.test(stateText)) {
+    const tried = mutations(stateText);
+    if (tried === null) {
+      problems.push(`${stateFile} does not say whether the tests notice when the code is wrong: it has neither "### Mutations" nor "MUTATIONS: none" (implement protocol, Mutations)`);
+    } else if (/\bto try\b/.test(tried)) {
+      problems.push(`${stateFile} still has mutations "to try" (implement protocol, Mutations)`);
+    }
   }
   const now = record.verification === 'unavailable' ? null : snapshot(root);
   const sinceVerification = (changedBetween(root, record.verification, now) || []).filter((f) => f.status !== 'A');

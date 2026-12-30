@@ -30,7 +30,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { findRunRoot, readMarker, languageNote } = require('./run-marker');
+const { findRunRoot, readMarker, isFrozen, languageNote } = require('./run-marker');
 
 function quiet() {
   process.exit(0);
@@ -303,24 +303,33 @@ function relativeTarget(input, root) {
   return relative && !relative.startsWith('..') && !path.isAbsolute(relative) ? relative : '';
 }
 
-/**
- * Whether `target` is one of the files the marker lists as frozen. Compared without case, since Windows and macOS do not tell
- * `Tests/` from `tests/`; a list that is not an array of paths freezes nothing.
- */
-function isFrozen(target, run) {
-  if (!Array.isArray(run.frozen)) return false;
-  const wanted = target.toLowerCase();
-  return run.frozen.some((entry) => {
-    if (typeof entry !== 'string' || !entry) return false;
-    const listed = entry.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '').toLowerCase();
-    return listed === wanted;
-  });
-}
-
 function deny(reason) {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
   process.exit(0);
 }
+
+/** The first git command in `command`, run from `cwd`, that would commit or discard work of the project at `root`: { why, shown }; null when there is none. */
+function refusedGit(command, root, cwd, powershell = false) {
+  let calls;
+  try {
+    calls = gitCalls(command, powershell);
+  } catch (_) {
+    calls = [];
+  }
+  for (const call of calls) {
+    // Only a call that runs inside the project: a scratch repository elsewhere is not the run's work.
+    const base = path.resolve(nativePath(cwd), call.dir);
+    const inside = path.relative(root, base);
+    if (inside.startsWith('..') || path.isAbsolute(inside)) continue;
+    const why = refusal(call, base);
+    if (why) return { why, shown: `git ${[call.sub, ...call.args].join(' ')}`.slice(0, 120) };
+  }
+  return null;
+}
+
+module.exports = { refusedGit };
+// `scripts/mutate.js` loads this file to hold the commands it is given to the same rule; what follows is the hook.
+if (require.main !== module) return;
 
 let raw = '';
 process.stdin.setEncoding('utf8');
@@ -348,29 +357,8 @@ process.stdin.on('end', () => {
       quiet();
       return;
     }
-    let calls;
-    try {
-      calls = gitCalls(command, input.tool_name === 'PowerShell');
-    } catch (_) {
-      calls = [];
-    }
-    const mine = calls.length ? owned(input) : null;
-    if (!mine) {
-      quiet();
-      return;
-    }
-    // Only a call that runs inside the project: a scratch repository elsewhere is not the run's work.
-    let found = null;
-    for (const call of calls) {
-      const base = path.resolve(nativePath(input.cwd), call.dir);
-      const inside = path.relative(mine.root, base);
-      if (inside.startsWith('..') || path.isAbsolute(inside)) continue;
-      const why = refusal(call, base);
-      if (why) {
-        found = { why, shown: `git ${[call.sub, ...call.args].join(' ')}`.slice(0, 120) };
-        break;
-      }
-    }
+    const mine = owned(input);
+    const found = mine && refusedGit(command, mine.root, input.cwd, input.tool_name === 'PowerShell');
     if (!found) {
       quiet();
       return;
