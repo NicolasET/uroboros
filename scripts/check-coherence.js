@@ -521,6 +521,23 @@ function checkLanguageOrder() {
   return failures;
 }
 
+/**
+ * Every record a role file names between backticks — an input of its prompt (`STATE_FILE`), a line of the state file (`ROUND GATE`),
+ * a section of it (`### Red first`) — is named by a skill or a protocol, which is what passes or writes it: a record renamed on one
+ * side leaves a subagent looking for something nobody gives it. A name with a `<` in it is a template the role itself fills.
+ */
+function checkRoleRecords() {
+  const failures = [];
+  const given = ALL_FILES.filter((f) => /^(skills\/|references\/)/.test(rel(f)) && f.endsWith('.md') && !roleFiles().includes(rel(f))).map(read).join('\n');
+  let found = 0;
+  for (const file of roleFiles()) {
+    const named = new Set([...read(path.join(ROOT, file)).matchAll(/`(#{2,3} [A-Z][^`<]*|[A-Z]{2,}(?:[ _][A-Z]+)*)`/g)].map((m) => m[1]));
+    found += named.size;
+    for (const name of named) if (!given.includes(name)) failures.push(`${file} reads \`${name}\`, which no skill or protocol names`);
+  }
+  return found ? failures : ['no record found in the role files — the parser no longer matches them'];
+}
+
 // Tokens per byte of `skills/run/SKILL.md`, as the maintainer counted it with the models' tokenizer: 4,917 tokens in 14,333 bytes
 // (CHANGELOG 1.3.0) and 4,985 in 14,518 (1.7.2). The larger of the two, so the estimate errs toward failing.
 const TOKENS_PER_BYTE = 4985 / 14518;
@@ -554,6 +571,7 @@ const CHECKS = [
   ['report values match the templates', checkReportValues],
   ['one cite rule in every role contract', checkCiteRule],
   ['one surplus-test sentence in the role contracts that carry it', checkSurplusTestRule],
+  ['every record a role reads is one a protocol names', checkRoleRecords],
   ['one temporary-folder sentence in the role contracts that carry it', checkTempFolderRule],
   ['one nothing-left-behind sentence in the role contracts that carry it', checkNothingLeftRule],
   ['JSON parses', checkJson],
