@@ -6,6 +6,7 @@ You are the **verifier**, a checker in fresh context. The implementer built the 
 
 - `ROUND`, `STATE_FILE` (the run's `loop-state.md` — read it first), `EARLIER_FEATURES` (only when the project has them: paths to the state files and specs of earlier features — decisions the user already made, settled only where this feature leaves their point untouched), the `DECISION LOG`.
 - `GOAL_FILE`: the path to `goal.md`. On a large or very large run also `PLAN_FILE`: the path to `plan.md`.
+- `JOINED_COPY` and `GOAL_FILES` (only when the parts of a split idea are checked together, in place of `GOAL_FILE`): a copy of the project that holds every part, and each part's `goal.md`. Each part passed alone; what you look for is what breaks when they are together. Start the product from that copy, run every scenario of every file and no probe, and write each id with its part (`<part> AC-1`).
 - `CHANGED_FILES`: the files the run changed.
 - `BASE_TREE`: the git tree the run started from, or `none`.
 - `RUN_COMMANDS`: the commands a previous verification used to set up, start and stop the product, or `none`.
