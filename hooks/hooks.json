@@ -41,7 +41,7 @@
         ]
       },
       {
-        "matcher": "mcp__ccd_session__start_session|mcp__ccd_session__spawn_task",
+        "matcher": "mcp__ccd_session__start_session|mcp__ccd_session__spawn_task|mcp__ccd_session__hand_off_to_session",
         "hooks": [
           {
             "type": "command",

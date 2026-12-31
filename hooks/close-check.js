@@ -56,11 +56,15 @@ function reportState(stateText) {
   return joint[1] === 'pending' ? 'waits for' : 'delivered';
 }
 
-/** Whether the run is closed and its report not delivered, so it is not over: 'pending', 'waits for', or '' when it is not so. */
+/**
+ * Whether the run is closed and its report not delivered, so it is not over: 'pending', 'waits for', 'unsaid' — its record does
+ * not say where the report is, and should (reportUnsaid) —, or '' when it is not so. A prune owes no Loop Report.
+ */
 function reportOwed(root, run) {
-  const state = run.status === 'complete' ? readState(root, run) : null;
+  const state = run.status === 'complete' && run.mode !== 'prune' ? readState(root, run) : null;
   const report = state ? reportState(state.text) : '';
-  return report === 'delivered' ? '' : report;
+  if (report === 'delivered') return '';
+  return report || (state && reportUnsaid(root, run) ? 'unsaid' : '');
 }
 
 /** The tree each step of the closing record names — the last record when a reopened run wrote several; null for a line that is missing. */

@@ -3,8 +3,9 @@
 // marks an option of a question about the product as recommended (AGENTS.md
 // invariant 6), but AskUserQuestion's own tool description asks the model to add
 // "(Recommended)" to the option it recommends. This hook refuses such a question
-// in the session that owns a run — the active-run marker, or the intake draft's
-// SESSION line before the marker exists — and tells the orchestrator to ask it
+// in the session that owns an open run — the active-run marker, active or closed
+// with its Loop Report not delivered, or the intake draft's SESSION line before
+// the marker exists — and tells the orchestrator to ask it
 // again without the mark. The questions it lets through are the model and
 // effort questions (model protocol, Recommended choices), known by their options:
 // the family question (the four families) marks one option, never Haiku; the
@@ -19,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readMarker } = require('./run-marker');
+const { reportOwed } = require('./close-check');
 
 // A mark is a parenthesized or bracketed word meaning "recommended", "suggested",
 // "preferred" or "default" in the languages the plugin's users write in. Only the
@@ -44,7 +46,7 @@ function quiet() {
 function ownsRun(cwd, sessionId) {
   try {
     const run = readMarker(cwd);
-    if (run && run.status === 'active' && run.session_id === sessionId) return true;
+    if (run && run.session_id === sessionId && (run.status === 'active' || reportOwed(cwd, run))) return true;
   } catch (_) {
     // no marker yet: intake may be in progress
   }

@@ -161,6 +161,16 @@ test('SessionStart: a closed run whose report is owed is resumed; one whose repo
   }
 });
 
+test('SessionStart: a run closed again whose record says nothing of its report still owes it', () => {
+  const state = 'LANGUAGE: Spanish\nCLOSE VERIFICATION: passed on tree unavailable\nLOOP REPORT: delivered\nCLOSE VERIFICATION: passed on tree unavailable\n';
+  const root = project({ marker: { status: 'complete' }, state });
+  assert.match(compacted(root).hookSpecificOutput.additionalContext, /its report not delivered yet, so it is not over/);
+  assert.notEqual(startSession(root, PLAIN), '');
+  const prune = project({ marker: { mode: 'prune', status: 'complete' }, state });
+  assert.equal(compacted(prune), null);
+  clean(root, prune);
+});
+
 test('SessionStart: silent for another session, another source, a stopped run, a closed prune, no marker', () => {
   const active = project();
   assert.equal(compacted(active, { session_id: 'another' }), null);
@@ -238,10 +248,14 @@ test('AskUserQuestion: guarded from intake on, by the draft\'s SESSION line; sil
   const active = project();
   assert.equal(ask(active, marked, { session_id: 'another' }), '');
   assert.equal(ask(active, marked, { tool_name: 'Bash' }), '');
+  const waits = project({ marker: { status: 'complete' }, state: 'LOOP REPORT: waits for fix-empty-export\n' });
+  assert.notEqual(ask(waits, marked), '', 'a run asks what to do with a part until its report is delivered');
+  const over = project({ marker: { status: 'complete' }, state: 'LOOP REPORT: delivered\n' });
+  assert.equal(ask(over, marked), '');
   const none = project({ marker: null });
   assert.equal(ask(none, marked), '');
   assert.equal(run('no-recommended.js', '{'), null);
-  clean(intake, active, none);
+  clean(intake, active, waits, over, none);
 });
 
 // ---------------------------------------------------------------- session-prompt.js
@@ -276,6 +290,15 @@ test('Session: hooks.json calls the hook for the tools it refuses, no more and n
   const active = project();
   for (const name of matched) assert.notEqual(startSession(active, PLAIN, { tool_name: name }), '', name);
   clean(active);
+});
+
+test('Session: an offer by its title alone and a hand-off are refused; starting a proposal is not', () => {
+  const root = project();
+  assert.match(startSession(root, undefined, { tool_input: { initiation: 'offer', title: 'Fix it' } }), /is started, not offered or handed off/);
+  assert.notEqual(startSession(root, undefined, { tool_name: 'mcp__ccd_session__hand_off_to_session', tool_input: { title: 'Fix it', remaining_plan: '/uroboros:run' } }), '');
+  assert.equal(startSession(root, undefined, { tool_input: { proposal_id: 'task_1' } }), '');
+  assert.equal(startSession(root, '/uroboros:run --part=/p/intake.md', { tool_input: { initiation: 'user_asked', title: 'Fix it', prompt: '/uroboros:run --part=/p/intake.md' } }), '');
+  clean(root);
 });
 
 test('Session: a subagent is told to put what it found in its report', () => {
