@@ -206,7 +206,9 @@ function stop(at, dir, session, gone, tasks = []) {
 test('Stop: a run that is over loses its folder; one still active, or another session, keeps it', () => {
   for (const [marker, session, gone, tasks] of [
     // Something of it still works, such as the check of its parts together, which runs in that folder.
-    [{ status: 'complete' }, OWNER, false, [{ type: 'shell' }]],
+    // `close_blocks`: this project has no closing record, and a close held back keeps the folder anyway.
+    [{ status: 'complete', close_blocks: 3 }, OWNER, false, [{ type: 'shell' }]],
+    [{ status: 'complete', close_blocks: 3 }, OWNER, true],
     [{ mode: 'prune', status: 'complete' }, OWNER, true],
     [{ status: 'stopped' }, OWNER, true],
     [{ status: 'stopped' }, 'someone-else', false],
