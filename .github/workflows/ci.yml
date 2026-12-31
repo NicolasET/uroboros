@@ -1,6 +1,11 @@
 # The same checks on every pull request, whatever session wrote it: the
-# coherence check and the hooks' cases (AGENTS.md, How a change is made, step 5).
-# To make it count, require the job `check` in the branch rules of `main`.
+# coherence check and the hooks' cases (AGENTS.md, How a change is made, step 5),
+# on the three systems the plugin runs on. The hooks and the scripts read paths,
+# start processes and delete folders, and each of those works differently on
+# Windows: a case that passes on Linux says nothing there.
+# To make it count, require the job `check` in the branch rules of `main`: it
+# passes only when every system did, so the rule names one job whatever the list
+# of systems holds.
 name: CI
 
 on:
@@ -12,17 +17,38 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: check
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  system:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        # Git Bash on Windows: the shell a run's own commands use there, and the one some cases call by its name.
+        shell: bash
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Node version
-        run: node --version
+      - name: Node and git versions
+        run: node --version && git --version
       - name: Coherence
         run: node scripts/check-coherence.js
-      - name: Hook cases
+      - name: Hook and script cases
         run: node --test
+
+  check:
+    name: check
+    needs: system
+    # Without this the job is skipped when a system fails, and a skipped required job counts as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every system passed
+        run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.system.result }}

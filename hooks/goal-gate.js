@@ -11,20 +11,30 @@
 // stop input lists what is in flight (`background_tasks`, each with a `type`),
 // so that turn end is allowed and not counted as a relaunch. Only `subagent`
 // and `shell` count: the orchestrator starts nothing else, and a task of
-// another type may never end. `stop_hook_active` is not read: the relaunch
-// cap below already bounds how often this hook blocks.
+// another type may never end. `stop_hook_active` bounds only what this hook says
+// of a line it could not put back (below): the relaunch cap and CLOSE_BLOCKS
+// bound the rest.
 //
 // A run the orchestrator marked "complete" is checked once before the session
 // stops: its closing record must hold (hooks/close-check.js). A close that does
 // not is held back, at most CLOSE_BLOCKS times, with what is missing; the hook
 // then lets it go, and the last reason tells the orchestrator to say so to the
-// user. A prune's close is not checked.
+// user. A closed run whose Loop Report is still pending, or whose record does not
+// say, is held back too, within the same count: a run ends when its report is
+// delivered. One that waits for a part's session is not. A prune's close is not
+// checked.
 //
 // A run or a prune that is over — "complete" and let go, or "stopped" — keeps
 // nothing in the system's temporary folder: whatever its own folder there still
 // holds is deleted (scripts/run-temp.js), in a process of its own so the stop
 // never waits for it. The orchestrator is asked to do it at the close; this is
 // for the close that did not.
+//
+// A line of the product a run broke on purpose to try its tests, and that an
+// interrupted script left broken, is put back at every turn end of the session,
+// whatever the run's state (scripts/mutate.js): it must never reach the user.
+// What came of it is always said, also at a turn end that would be allowed: once
+// the line is back its record is gone, and nobody could say it later.
 //
 // The reason it gives is English and names the run's language, so the
 // relaunched orchestrator keeps writing to the user in it.
@@ -35,7 +45,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { markerPath: markerPathOf, readMarker, languageNote } = require('./run-marker');
-const { closeProblems, recordKey } = require('./close-check');
+const { closeProblems, recordKey, reportOwed, reportUnsaid } = require('./close-check');
 
 function allow() {
   process.exit(0);
@@ -50,6 +60,38 @@ function removeRunTemp(cwd) {
   } catch (_) {
     // the folder stays; the project's next run or prune empties it before it uses it
   }
+}
+
+/**
+ * Puts back a line of the product that scripts/mutate.js broke on purpose and did not live to put back. Returns what to tell the
+ * orchestrator — `restored` when it was put back or is not there any more, `left` when it could not be —, both empty when there was nothing or on any doubt.
+ */
+function putBackMutation(cwd) {
+  try {
+    const { undo, SAID } = require(path.join(__dirname, '..', 'scripts', 'mutate.js'));
+    const result = undo(cwd);
+    const { state, file, original } = result;
+    if (state === 'restored') return { restored: ` A mutation an interrupted command had left in ${file} was put back: if the run goes on, run the mutations again (implement protocol, Mutations).`, left: '' };
+    if (state === 'gone') return { restored: ` ${SAID.gone(result)}.`, left: '' };
+    if (state === 'left') return { restored: '', left: `${file} still holds a line a mutation broke on purpose, and it could not be put back: put it right by hand from ${original}, then run scripts/mutate.js with "done" (implement protocol, Mutations)` };
+  } catch (_) {
+    // the record stays; a resume tries again
+  }
+  return { restored: '', left: '' };
+}
+
+/**
+ * Lets the session stop, unless there is something to say of a line that was broken on purpose: then the turn goes on for that
+ * alone. A line that could not be put back is said once per turn (`again`: this hook already made the turn go on), since it
+ * stays so until somebody edits the file.
+ */
+function letGo(cwd, run, mutation, again) {
+  const said = mutation.restored || (mutation.left && !again ? ` ${mutation.left}.` : '');
+  if (said) {
+    const reason = `Uroboros run "${run.feature || 'unknown'}" had broken a line of the product on purpose, to test its tests, and was interrupted.${said} Tell the user in one line; nothing else of the run changes, and the turn can end.`;
+    process.stdout.write(JSON.stringify({ decision: 'block', reason: reason + languageNote(cwd, run) }));
+  }
+  allow();
 }
 
 const WAIT_TYPES = new Set(['subagent', 'shell']);
@@ -73,11 +115,13 @@ process.stdin.on('end', () => {
   let cwd = process.cwd();
   let sessionId = '';
   let backgroundTasks; // undefined: this Claude Code version does not report them
+  let again = false; // this turn already goes on because of a Stop hook
   try {
     const input = JSON.parse(raw);
     if (typeof input.cwd === 'string' && input.cwd) cwd = input.cwd;
     if (typeof input.session_id === 'string') sessionId = input.session_id;
     if (Array.isArray(input.background_tasks)) backgroundTasks = input.background_tasks;
+    again = input.stop_hook_active === true;
   } catch (_) {
     // stdin was not JSON — fall back to process cwd; no session id means
     // the owner check below allows the stop
@@ -93,7 +137,11 @@ process.stdin.on('end', () => {
   }
 
   if (!run || (run.status !== 'active' && run.status !== 'complete')) {
-    if (run && run.status === 'stopped' && sessionId && run.session_id === sessionId) removeRunTemp(cwd);
+    if (run && run.status === 'stopped' && sessionId && run.session_id === sessionId) {
+      removeRunTemp(cwd);
+      letGo(cwd, run, putBackMutation(cwd), again);
+      return;
+    }
     allow();
     return;
   }
@@ -117,47 +165,67 @@ process.stdin.on('end', () => {
     return;
   }
 
+  const mutation = putBackMutation(cwd);
+
   // A subagent or a background command in flight will wake the session when
-  // it ends: allow the stop without spending a relaunch.
-  if (backgroundTasks && backgroundTasks.some(isWait)) {
-    allow();
+  // it ends: allow the stop without spending a relaunch. A closed run that
+  // waits for a part has its record checked first, while the tree is still the
+  // one it closed on; its report is asked for once nothing is in flight.
+  const waiting = Boolean(backgroundTasks) && backgroundTasks.some(isWait);
+  if (waiting && run.status !== 'complete') {
+    letGo(cwd, run, mutation, again);
     return;
   }
 
   if (run.status === 'complete') {
-    // The close of a run, checked once per closing record. Any doubt — a
+    // The close of a run: its record, checked once per closing record, and its
+    // report, read at every turn end until it is delivered. Any doubt — a
     // prune, no state file, no git, a marker that cannot be written — allows it.
+    // The run's temporary folder stays while something of the run still works:
+    // the check of the parts together runs in it (parts protocol, P6).
+    const over = () => {
+      if (!waiting) removeRunTemp(cwd);
+      letGo(cwd, run, mutation, again);
+    };
     const key = isRun ? recordKey(cwd, run) : '';
     const blocks = Number.isFinite(run.close_blocks) ? run.close_blocks : 0;
-    if (!isRun || (key && run.close_checked === key) || blocks >= CLOSE_BLOCKS) {
-      removeRunTemp(cwd);
-      allow();
+    const checked = Boolean(key) && run.close_checked === key;
+    const unsaid = isRun && !waiting && reportUnsaid(cwd, run);
+    const owed = unsaid || (isRun && !waiting && reportOwed(cwd, run) === 'pending');
+    if (!isRun || (checked && !owed) || blocks >= CLOSE_BLOCKS) {
+      over();
       return;
     }
-    const problems = closeProblems(cwd, run);
-    if (problems.length) run.close_blocks = blocks + 1;
-    else if (key) run.close_checked = key;
+    const problems = checked ? [] : [...(isRun && mutation.left ? [mutation.left] : []), ...closeProblems(cwd, run)];
+    if (problems.length || owed) run.close_blocks = blocks + 1;
+    if (!problems.length && key) run.close_checked = key;
     try {
       fs.writeFileSync(markerPath, JSON.stringify(run, null, 2) + '\n');
     } catch (_) {
-      allow();
+      letGo(cwd, run, mutation, again);
       return;
     }
-    if (!problems.length) {
-      removeRunTemp(cwd);
-      allow();
+    if (!problems.length && !owed) {
+      over();
       return;
     }
+    const count = `(check ${run.close_blocks}/${CLOSE_BLOCKS})`;
     const closeReason =
-      `Uroboros run "${run.feature || 'unknown'}" is marked "complete", but its closing record does not check out ` +
-      `(check ${run.close_blocks}/${CLOSE_BLOCKS}): ${problems.join('; ')}. A run closes on what the gate, the review and the ` +
-      `verification saw of the tree as it is now. Set the marker's status back to "active", run what is missing or stale ` +
-      `(loop protocol, Stale results) and close again — or, if the run cannot get there, set "stopped" and report to the user. ` +
-      `Never write a line of the record for a step that did not run with that result.` +
+      (problems.length
+        ? `Uroboros run "${run.feature || 'unknown'}" is marked "complete", but its closing record does not check out ` +
+          `${count}: ${problems.join('; ')}. A run closes on what the gate, the review and the ` +
+          `verification saw of the tree as it is now. Set the marker's status back to "active", run what is missing or stale ` +
+          `(loop protocol, Stale results) and close again — or, if the run cannot get there, set "stopped" and report to the user. ` +
+          `Never write a line of the record for a step that did not run with that result.`
+        : `Uroboros run "${run.feature || 'unknown'}" is closed, but its state file ` +
+          `${unsaid ? 'has no LOOP REPORT line below its last CLOSE VERIFICATION' : 'still says LOOP REPORT: pending'} ${count}, and a run ends ` +
+          `when its Loop Report is delivered. Produce it (loop protocol, Closing the run; loop-report.md) and set the line to "delivered". If ` +
+          `the report of this close is already in this conversation, only set the line; if a part's session is still working, set "waits for <slug>" ` +
+          `(parts protocol, P5).`) +
       (run.close_blocks >= CLOSE_BLOCKS
         ? ` This is the last time the close is held back: if the run closes as it is, tell the user plainly what it closes without.`
         : '');
-    process.stdout.write(JSON.stringify({ decision: 'block', reason: closeReason + languageNote(cwd, run) }));
+    process.stdout.write(JSON.stringify({ decision: 'block', reason: closeReason + mutation.restored + (mutation.left && !problems.length ? ` ${mutation.left}.` : '') + languageNote(cwd, run) }));
     process.exit(0);
     return;
   }
@@ -169,7 +237,7 @@ process.stdin.on('end', () => {
   const max = Number.isFinite(run.rounds_max) ? run.rounds_max : run.rounds_max === null ? NULL_CAP : 3;
   const relaunches = Number.isFinite(run.relaunches) ? run.relaunches : 0;
   if (relaunches >= max) {
-    allow();
+    letGo(cwd, run, mutation, again);
     return;
   }
 
@@ -179,7 +247,7 @@ process.stdin.on('end', () => {
   } catch (_) {
     // If the relaunch counter cannot be persisted, the cap cannot be
     // enforced — allow the stop rather than risk an unbounded loop.
-    allow();
+    letGo(cwd, run, mutation, again);
     return;
   }
 
@@ -201,6 +269,6 @@ process.stdin.on('end', () => {
       `record and set status "complete" in .uroboros/active-run.json (loop protocol, Closing the run); if you must stop (round cap ` +
       `exhausted, unrecoverable error), set status "stopped" and report to ` +
       `the user.`;
-  process.stdout.write(JSON.stringify({ decision: 'block', reason: reason + languageNote(cwd, run) }));
+  process.stdout.write(JSON.stringify({ decision: 'block', reason: reason + mutation.restored + (mutation.left ? ` ${mutation.left}.` : '') + languageNote(cwd, run) }));
   process.exit(0);
 });

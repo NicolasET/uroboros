@@ -42,6 +42,20 @@ function readMarker(cwd) {
 }
 
 /**
+ * Whether `target` is one of the files the marker lists as frozen. Compared without case, since Windows and macOS do not tell
+ * `Tests/` from `tests/`; a list that is not an array of paths freezes nothing.
+ */
+function isFrozen(target, run) {
+  if (!Array.isArray(run.frozen)) return false;
+  const wanted = target.toLowerCase();
+  return run.frozen.some((entry) => {
+    if (typeof entry !== 'string' || !entry) return false;
+    const listed = entry.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '').toLowerCase();
+    return listed === wanted;
+  });
+}
+
+/**
  * The language the run recorded: the `LANGUAGE:` line of the state file the
  * marker names. '' on any doubt — no state file, no line, or a value that is
  * not a plain language name — so nothing unexpected reaches a hook's message.
@@ -72,4 +86,4 @@ function languageNote(cwd, run) {
   );
 }
 
-module.exports = { markerPath, findRunRoot, readMarker, runLanguage, languageNote };
+module.exports = { markerPath, findRunRoot, readMarker, isFrozen, runLanguage, languageNote };

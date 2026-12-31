@@ -43,7 +43,7 @@ Take `BASE TREE` (loop protocol, Working-tree snapshots). Discover and record th
 - **No command:** stop. With nothing to run, no removal can be proven.
 - **Already red:** no question. Record each failing test as `baseline — red`: it is never a candidate nor a keeper, and a new failure in the same command still counts. A command that fails without naming the tests that fail is left out of the gate when it runs no test of the zone, and stops the prune when it does. Say which in one line.
 - **Flaky** (implement protocol, Flaky checks): a test that fails in one of the two runs is recorded `flaky` and treated as a red one, with no question.
-- **Not installed** and **closing checks:** as that item says, each with its question; an earlier feature's answer about the closing checks included.
+- **Not installed** and **closing checks:** as that item says, each with its question; an earlier feature's answer about the closing checks included. No command is narrowed (`ROUND GATE`): a prune counts the tests each one reports.
 - Base drift and judging sources are a build's: they do not apply.
 
 Record `BEFORE:` the zone's test files, and the number of tests the test command reports for the zone when it reports one. Every snapshot you take from here on is also recorded as `LAST TREE`.

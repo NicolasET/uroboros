@@ -359,6 +359,9 @@ const checkTempFolderRule = () => sharedSentence("**The run's temporary folder.*
 /** The roles that write tests are told the same thing about what a test leaves outside the project. */
 const checkNothingLeftRule = () => sharedSentence('**Nothing left behind.**', 'filling the disk.');
 
+/** The reviewer, who chooses what to break, and the prune maker, who breaks it, mean the same by a mutation. */
+const checkMutationSentence = () => sharedSentence('A mutation is the smallest change', 'which tests notice.');
+
 /** Keys of the report templates whose value is an enum `<a | b>`, with the union of their values. */
 function reportEnums() {
   const enums = new Map();
@@ -483,6 +486,25 @@ function checkMarkerModes() {
 }
 
 /**
+ * Every value the prompts give the state file's `LOOP REPORT` line is one the hooks read (hooks/close-check.js): a value they do not
+ * know leaves a closed run whose report is owed looking like one that is over.
+ */
+function checkLoopReportValues() {
+  const { reportState } = require(path.join(ROOT, 'hooks', 'close-check.js'));
+  const failures = [];
+  let found = 0;
+  for (const file of pluginMarkdown().filter((f) => /^(skills|references)\//.test(rel(f)))) {
+    read(file).split(/\r?\n/).forEach((line, i) => {
+      for (const m of line.matchAll(/LOOP REPORT: [^`<]*/g)) {
+        found += 1;
+        if (!reportState(m[0])) failures.push(`${rel(file)}:${i + 1} writes "${m[0].trim()}", which hooks/close-check.js does not read`);
+      }
+    });
+  }
+  return found ? failures : ['no `LOOP REPORT: <value>` found in the prompts — the parser no longer matches them'];
+}
+
+/**
  * Every skill carries *The user's language*, and the sentence that says where `LANGUAGE` comes from is the same in all of them,
  * word for word: each orchestrator reads only its own `SKILL.md`, so the order is copied into each and kept alike here.
  */
@@ -500,6 +522,23 @@ function checkLanguageOrder() {
   }
   if (new Set(sentences.values()).size > 1) failures.push(`the "${start}" line differs between ${[...sentences.keys()].join(', ')}`);
   return failures;
+}
+
+/**
+ * Every record a role file names between backticks — an input of its prompt (`STATE_FILE`), a line of the state file (`ROUND GATE`),
+ * a section of it (`### Red first`) — is named by a skill or a protocol, which is what passes or writes it: a record renamed on one
+ * side leaves a subagent looking for something nobody gives it. A name with a `<` in it is a template the role itself fills.
+ */
+function checkRoleRecords() {
+  const failures = [];
+  const given = ALL_FILES.filter((f) => /^(skills\/|references\/)/.test(rel(f)) && f.endsWith('.md') && !roleFiles().includes(rel(f))).map(read).join('\n');
+  let found = 0;
+  for (const file of roleFiles()) {
+    const named = new Set([...read(path.join(ROOT, file)).matchAll(/`(#{2,3} [A-Z][^`<]*|[A-Z]{2,}(?:[ _][A-Z]+)*)`/g)].map((m) => m[1]));
+    found += named.size;
+    for (const name of named) if (!given.includes(name)) failures.push(`${file} reads \`${name}\`, which no skill or protocol names`);
+  }
+  return found ? failures : ['no record found in the role files — the parser no longer matches them'];
 }
 
 // Tokens per byte of `skills/run/SKILL.md`, as the maintainer counted it with the models' tokenizer: 4,917 tokens in 14,333 bytes
@@ -535,14 +574,17 @@ const CHECKS = [
   ['report values match the templates', checkReportValues],
   ['one cite rule in every role contract', checkCiteRule],
   ['one surplus-test sentence in the role contracts that carry it', checkSurplusTestRule],
+  ['every record a role reads is one a protocol names', checkRoleRecords],
   ['one temporary-folder sentence in the role contracts that carry it', checkTempFolderRule],
   ['one nothing-left-behind sentence in the role contracts that carry it', checkNothingLeftRule],
+  ['one mutation sentence in the role contracts that carry it', checkMutationSentence],
   ['JSON parses', checkJson],
   ['hooks and scripts pass node --check', checkHookSyntax],
   ['hooks.json runs scripts that exist', checkHookCommands],
   ['plugin.json matches CHANGELOG', checkVersion],
   ['flags are documented', checkFlags],
   ['hooks know every marker mode', checkMarkerModes],
+  ['hooks read every LOOP REPORT value', checkLoopReportValues],
   ['one LANGUAGE order in every skill', checkLanguageOrder],
   ['each SKILL.md fits what is kept after a compaction', checkSkillSize],
 ];
