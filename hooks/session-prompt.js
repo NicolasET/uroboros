@@ -10,10 +10,15 @@
 // subagents, a session whose prompt does not start with the plugin's command.
 //
 // The tools are `start_session` and, in older versions of the app,
-// `spawn_task`, both of the server `ccd_session`; the prompt is their `prompt`.
+// `spawn_task`, whose prompt is `prompt`; and `hand_off_to_session`, which moves
+// the work in hand to another session with a plan in place of a prompt, so it is
+// refused whatever it says. All are of the server `ccd_session`. `start_session`
+// can also offer the user a session by its title alone and take the prompt once
+// they accept: that offer is refused too, or they would accept a session that is
+// then never started.
 // Anthropic does not document either name: where they change, this hook is
 // silent and the run keeps the rule as a prompt (skills/run/SKILL.md, hard rule 10).
-// It emits nothing on ANY doubt: unreadable input, no prompt in the call, no
+// It emits nothing on ANY doubt: unreadable input, any other call with no prompt, no
 // run, a prune, another session's run, a run whose report was delivered.
 
 'use strict';
@@ -22,11 +27,20 @@ const { findRunRoot, readMarker, languageNote } = require('./run-marker');
 const { reportOwed } = require('./close-check');
 
 // hooks.json calls this hook for these names, and tests/hooks.test.js checks that the two agree.
-const SESSION_TOOLS = ['mcp__ccd_session__start_session', 'mcp__ccd_session__spawn_task'];
+const HAND_OFF = 'mcp__ccd_session__hand_off_to_session';
+const SESSION_TOOLS = ['mcp__ccd_session__start_session', 'mcp__ccd_session__spawn_task', HAND_OFF];
 const PLUGIN_COMMAND = /^\s*\/uroboros:(?:run|prune)\b/;
 
 function quiet() {
   process.exit(0);
+}
+
+/** Whether the call would open, or offer, a session that does not start with the plugin's command. */
+function opensPlainSession({ tool_name: tool, tool_input: given }) {
+  if (!SESSION_TOOLS.includes(tool) || !given) return false;
+  if (tool === HAND_OFF) return true;
+  const prompt = typeof given.prompt === 'string' ? given.prompt : '';
+  return prompt.trim() ? !PLUGIN_COMMAND.test(prompt) : given.initiation === 'offer';
 }
 
 /** The open run this session owns, as { root, run }; null on any doubt. */
@@ -55,8 +69,7 @@ process.stdin.on('end', () => {
     quiet();
     return;
   }
-  const prompt = input && input.tool_input ? input.tool_input.prompt : undefined;
-  if (!input || !SESSION_TOOLS.includes(input.tool_name) || typeof prompt !== 'string' || !prompt.trim() || PLUGIN_COMMAND.test(prompt)) {
+  if (!input || !opensPlainSession(input)) {
     quiet();
     return;
   }
@@ -73,8 +86,8 @@ process.stdin.on('end', () => {
       `fix it with no test, no review and no record.`
     : `Uroboros: no session was started. Run "${mine.run.feature || 'unknown'}" is still open here, and a session with a prompt of its own ` +
       `would fix this outside the loop: no test, no review, no record. An error found while testing gets its entry in ERRORS, and the user ` +
-      `says where it is fixed (verify protocol, Errors found while testing); a session for it starts with "/uroboros:run --part=<its draft>" ` +
-      `(parts protocol, P3). If the user asked, in their own words, for a session that has nothing to do with this run, tell them they can ` +
+      `says where it is fixed (verify protocol, Errors found while testing); a session for it is started, not offered or handed off, with the prompt ` +
+      `"/uroboros:run --part=<its draft>" (parts protocol, P3). If the user asked, in their own words, for a session that has nothing to do with this run, tell them they can ` +
       `start it themselves, or ask again once the Loop Report is delivered. Do not start it another way.`;
   process.stdout.write(
     JSON.stringify({

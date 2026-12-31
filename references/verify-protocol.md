@@ -35,14 +35,13 @@ Using the product shows errors the run did not cause too. One that goes to the r
 - `this run's`: `yes`, `no` or `unknown`, with the fact that shows it (a failed scenario or probe: V3, Whose a failure is);
 - `cause`: what makes it happen and where — what you read in the code, then what the fix found (the implementer's `notes`) — or `not found`;
 - `asked`: the `D<n>` or `A<n>` of each question it raised, or `nothing — <why>`;
-- `fix`: `here, round <n>` with its `AC-<n>`; `own session, <slug>`; `in part <slug>`; `left`; or `none` when the record settled it;
-- `end`: `gone in verification <n>`, the session's result, `written down`, or `settled by the record`.
+- `fix`: `here, round <n>` with its `AC-<n>`; `own session, <slug>`; `in part <slug>`; `left`; or `none` until it is answered;
+- `end`: `gone in verification <n>`, the session's result, or `written down`.
 
 **What the record settles.** A `fail` of the run's own is fixed without a question (V3). One that was there before the run is asked about: its text fixes what the product should do, and its base shows it was already so. Send every other new error to the refuter in one batch (question protocol, The record answers first), each with what was seen and where:
 
-- `unreachable`, `no-outcome`, `discoverable` → recorded; nothing to do.
 - `decided` — an acceptance criterion or a recorded decision states what the product should do there → a gate failure (step D): fixed, not asked. Only an earlier feature's decision states it, and the item touches no changed file → asked, with that decision as what the product should do: fixing it is more than this feature was asked for.
-- `not-this-run`, `corroborated`, `inconclusive` → asked.
+- Any other result → asked, a refutation too: the error was seen, so reading the code cannot close it. The question says what the refuter's proof adds — that it was there before, or why it may change nothing for the user.
 
 **Where to fix it.** One question per error — errors with one cause are one — at the verification that showed it, also beside a `fail`, so that its fix joins the same round. Look for its cause in the code before you ask. Say what was seen and where, whether it was already so before this run, its cause as far as you found it, and why it matters. Options, each worded as what it means:
 
