@@ -372,6 +372,17 @@ function stopTree(child) {
 
 let running = null; // the command being run, for a script that is told to stop
 
+/**
+ * The shell the recorded commands are written for: bash, that of the Bash tool. On Windows a `bash` found by name can be the one
+ * of its Linux subsystem, another machine with other programs: there it is Git Bash when this script was started from it, or the
+ * one Claude Code is told to use, and PowerShell otherwise. `pipefail`: a test whose output goes through another program still fails.
+ */
+function shellFor(command, { platform, env } = process) {
+  if (platform === 'win32' && !env.MSYSTEM && !env.CLAUDE_CODE_GIT_BASH_PATH) return ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command]];
+  const bash = platform === 'win32' && !env.MSYSTEM ? env.CLAUDE_CODE_GIT_BASH_PATH : 'bash';
+  return [bash, ['-o', 'pipefail', '-c', command]];
+}
+
 /** Runs `command` in the project as the Bash tool would, its output in `log`. Resolves { code, stopped, seconds }: `stopped` says why it was, when it was. */
 function runCommand(root, command, log, limit) {
   return new Promise((resolve) => {
@@ -400,14 +411,14 @@ function runCommand(root, command, log, limit) {
       child.on('error', () => (onMissing ? onMissing() : end(-1)));
       child.on('exit', (code) => end(code === null ? -1 : code));
     };
-    // The recorded commands are written for the Bash tool; a machine without bash runs them in its own shell. `pipefail`: a test
-    // whose output goes through another program still fails.
-    start(spawn('bash', ['-o', 'pipefail', '-c', command], options), () => start(spawn(command, { ...options, shell: true })));
+    // A machine without that shell runs them in its own.
+    start(spawn(...shellFor(command), options), () => start(spawn(command, { ...options, shell: true })));
     const stop = (why) => {
       stopped = stopped || why;
       stopTree(child);
     };
-    timer = setTimeout(() => stop('time'), limit);
+    // One turn later: when the machine slept or was busy past the limit, a command that had ended by then is heard first.
+    timer = setTimeout(() => setImmediate(() => ended || stop('time')), limit);
     watch = setInterval(() => {
       if (fs.fstatSync(out).size > LOG_MAX) stop('output');
     }, 200);
@@ -532,7 +543,7 @@ const SAID = {
   left: ({ file, original }) => `MUTATION: ${file} holds a line this script broke on purpose, and it could not put it back: the file changed since, is not there, or cannot be written. The file as it was is ${original}: put that line right by hand, wherever the file is now, then run this script with "done"`,
 };
 
-module.exports = { undo, done, tryAll, recordDir, SAID };
+module.exports = { undo, done, tryAll, recordDir, shellFor, SAID };
 
 if (require.main === module) {
   const say = (line) => process.stdout.write(`${line}\n`);

@@ -15,8 +15,21 @@ const { spawn, spawnSync } = require('child_process');
 
 const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'mutate.js');
 const HOOKS = path.resolve(__dirname, '..', 'hooks');
-const { tryAll, undo, done, recordDir } = require(SCRIPT);
+const { tryAll, undo, done, recordDir, shellFor } = require(SCRIPT);
 const OWNER = 'session-owner';
+
+/** Removes a folder; Windows keeps the one a process was in for a moment after it ends. */
+function remove(dir) {
+  for (let tries = 1; ; tries++) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (err) {
+      if (tries === 200) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
 
 // Each case has a project of its own and mostly waits for a command to end, so they run side by side (last line of this file).
 const cases = [];
@@ -47,15 +60,16 @@ function project({ git = true, marker = null, pay = PAY } = {}) {
   const file = path.join(root, 'src', 'pay.js');
   // An old file, as most are: changing one written this very second waits for the next.
   fs.utimesSync(file, 1e9, 1e9);
-  return { root, file, write, now: () => fs.readFileSync(file, 'utf8'), clean: () => fs.rmSync(root, { recursive: true, force: true }) };
+  return { root, file, write, now: () => fs.readFileSync(file, 'utf8'), clean: () => remove(root) };
 }
 
 const TWICE = { id: 'AC-1', file: 'src/pay.js', line: 3, is: 'charge(order);', becomes: 'charge(order); charge(order);', run: 'node test/once.js' };
 
-/** Runs the script on `mutations` in `cwd`; resolves what it printed and its exit code. */
-function mutate(cwd, mutations) {
+/** Runs the script on `mutations` in `cwd`; resolves what it printed and its exit code. With `limits` of its own, by its function and still in a process apart: these cases share one, and hold each other's clock up. */
+function mutate(cwd, mutations, { limits, env = process.env } = {}) {
+  const limited = `require(${JSON.stringify(SCRIPT)}).tryAll(process.cwd(), JSON.parse(require('fs').readFileSync(0, 'utf8')).mutations, console.log, ${JSON.stringify(limits)})`;
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [SCRIPT], { cwd });
+    const child = spawn(process.execPath, limits ? ['-e', limited] : [SCRIPT], { cwd, env });
     let [out, err] = ['', ''];
     child.stdout.setEncoding('utf8').on('data', (text) => { out += text; });
     child.stderr.setEncoding('utf8').on('data', (text) => { err += text; });
@@ -198,34 +212,49 @@ test('it touches product code only: nothing outside the project, of the run, or 
     t.diagnostic('this system does not let the test create a link');
   }
   assert.equal(fs.readFileSync(outside, 'utf8'), 'charge(order);\n');
-  fs.rmSync(elsewhere, { recursive: true, force: true });
+  remove(elsewhere);
   at.clean();
 });
 
 test('a mutation that never lets the test end is stopped and proves nothing', async () => {
   const at = project();
-  const said = [];
   const loop = { id: 'AC-3', file: 'src/pay.js', line: 2, is: 'if (order.paid) return false;', becomes: 'if (order.paid) return true;', run: 'node test/hangs.js' };
-  assert.equal(await tryAll(at.root, [loop], (line) => said.push(line), { one: 3000, all: 60000 }), true);
-  assert.match(said.join('\n'), /^AC-3: not usable — with src\/pay\.js:2 changed the command had not ended/m);
-  assert.match(said.join('\n'), /1 of 1 command pass on it/);
+  const { out } = await mutate(at.root, [loop], { limits: { one: 5000, all: 60000 } });
+  assert.match(out, /^AC-3: not usable — with src\/pay\.js:2 changed the command had not ended/m);
+  assert.match(out, /1 of 1 command pass on it/);
   assert.equal(at.now(), PAY);
   at.clean();
 });
 
 test('a call ends in its time: a mutation starts only when it fits with the runs on the code as it was, and a run that does not fit is said, not judged', async () => {
   const at = project();
-  at.write('slow.js', "setTimeout(() => require('./test/once.js'), 1000);\n");
+  at.write('slow.js', "setTimeout(() => require('./test/once.js'), 2000);\n");
   const slow = (id, extra = '') => ({ ...TWICE, id, run: `node slow.js${extra}` });
-  const said = [];
-  // Three commands of a second or more, each run twice, in nine seconds or less on any machine: the third never fits in five.
-  await tryAll(at.root, [slow('AC-1'), slow('AC-2', ' b'), slow('AC-3', ' c')], (line) => said.push(line), { one: 60000, all: 5000 });
-  assert.match(said.join('\n'), /^AC-1: noticed/m);
-  assert.match(said.join('\n'), /^AC-3: not run — .*: try it in another$/m);
-  assert.doesNotMatch(said.join('\n'), /proves nothing/);
-  said.length = 0;
-  await tryAll(at.root, [slow('AC-1')], (line) => said.push(line), { one: 60000, all: 1500 });
-  assert.match(said.join('\n'), /^AC-1: no time was left to run its command on the code as it was\. Run it now.*: node slow\.js$/m);
+  // Three commands of two seconds or more, each run twice: the third never fits in ten.
+  const first = await mutate(at.root, [slow('AC-1'), slow('AC-2', ' b'), slow('AC-3', ' c')], { limits: { one: 60000, all: 10000 } });
+  assert.match(first.out, /^AC-1: noticed/m);
+  assert.match(first.out, /^AC-3: not run — .*: try it in another$/m);
+  assert.doesNotMatch(first.out, /proves nothing/);
+  // The first time it ends at once, and on the code as it was it does not end in the time that is left.
+  at.write('later.js', "const fs = require('fs'); if (fs.existsSync('once')) setTimeout(() => {}, 60000); else { fs.writeFileSync('once', ''); require('./test/once.js'); }\n");
+  const second = await mutate(at.root, [{ ...TWICE, run: 'node later.js' }], { limits: { one: 60000, all: 6000 } });
+  assert.match(second.out, /^AC-1: noticed/m);
+  assert.match(second.out, /^AC-1: no time was left to run its command on the code as it was\. Run it now.*: node later\.js$/m);
+  assert.equal(at.now(), PAY);
+  at.clean();
+});
+
+test('on Windows the commands go to Git Bash or to PowerShell, never to the bash of its Linux subsystem', async () => {
+  const shell = (platform, env) => shellFor('npm test', { platform, env })[0];
+  assert.equal(shell('linux', {}), 'bash');
+  assert.equal(shell('win32', { MSYSTEM: 'MINGW64' }), 'bash');
+  assert.equal(shell('win32', { CLAUDE_CODE_GIT_BASH_PATH: 'D:\\Git\\bin\\bash.exe' }), 'D:\\Git\\bin\\bash.exe');
+  assert.equal(shell('win32', {}), 'powershell.exe');
+  if (process.platform !== 'win32') return;
+  const at = project();
+  const { MSYSTEM, CLAUDE_CODE_GIT_BASH_PATH, ...env } = process.env;
+  const { out } = await mutate(at.root, [TWICE], { env });
+  assert.match(out, /^AC-1: noticed — src\/pay\.js:3 changed, exit 1, [\s\S]*1 of 1 command pass on it/m);
   assert.equal(at.now(), PAY);
   at.clean();
 });
