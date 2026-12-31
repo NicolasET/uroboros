@@ -262,12 +262,12 @@ test('on Windows the commands go to Git Bash or to PowerShell, never to the bash
 test('its command may not commit or discard work, and what it leaves running ends with it', async () => {
   const at = project();
   assert.match((await mutate(at.root, [{ ...TWICE, run: 'git stash -u && node test/once.js' }])).out, /^AC-1: not usable — its command would commit or discard work: git stash -u$/m);
-  if (process.platform !== 'win32') {
-    at.write('server.js', "require('fs').writeFileSync('server', String(process.pid)); setInterval(() => {}, 1000);\n");
-    await mutate(at.root, [{ ...TWICE, run: 'node server.js & while [ ! -s server ]; do sleep 0.05; done; node test/once.js' }]);
-    const pid = Number(fs.readFileSync(path.join(at.root, 'server'), 'utf8'));
-    await until('the server has ended', () => !alive(pid));
-  }
+  // On Windows too, where nothing groups the processes of a command that has ended.
+  at.write('server.js', "require('fs').writeFileSync('server', String(process.pid)); setInterval(() => {}, 1000);\n");
+  const { out } = await mutate(at.root, [{ ...TWICE, run: 'node server.js & while [ ! -s server ]; do sleep 0.05; done; node test/once.js' }]);
+  assert.match(out, /^AC-1: noticed/m);
+  const pid = Number(fs.readFileSync(path.join(at.root, 'server'), 'utf8'));
+  await until('the server has ended', () => !alive(pid));
   at.clean();
 });
 
@@ -374,6 +374,10 @@ test('a file edited after its line was changed: the line goes back and the edit 
     ['put right, and a line like the planted one written', ['  charge(order);', '  return 1;'], () => `${PAY}exports.one = () => {\n  return 1;\n};\n`, 'left'],
     ['the changed line split in two by a formatter', ['  charge(order);', `  ${twice}`], (text) => text.replace(twice, 'charge(order);\n  charge(order);'), 'left'],
     ['the changed line reworded', ['  charge(order);', `  ${twice}`], (text) => text.replace(twice, 'charge( order ); charge( order );'), 'left'],
+    // Longer than the original without its last line, so it could be a write that was cut: putting the whole file back would undo the edit.
+    ['the last line deleted from the longer file', ['  charge(order);', `  ${twice}`], (text) => text.slice(0, -3), 'left'],
+    ['the last line deleted, its line end kept out', ['  charge(order);', `  ${twice}`], (text) => text.slice(0, -4), 'left'],
+    ['put right, and the last line deleted', ['  charge(order);', '  ;'], () => PAY.slice(0, -3), 'left'],
     ['another line like it', ['  charge(order);', '  return true;'], (text) => `${own}${text}`, 'left'],
   ];
   for (const [name, [was, planted], edit, state, after] of edits) {
@@ -410,7 +414,7 @@ test('a change a full disk left half written is told from an edit, and the whole
   for (const [planted, half] of [
     [long, (mutated) => mutated.slice(0, PAY.length + 5)], // the longer file, cut where the room ended
     [long, (mutated) => mutated.slice(0, 90) + PAY.slice(90)], // some of the new over the old
-    ['  ;', () => PAY.slice(0, PAY.length - 4)], // the original, half of its last piece back
+    ['  ;', () => PAY.slice(0, PAY.length - 6)], // the original, half of its last piece back
   ]) {
     const at = project();
     leaveMutated(at, '  charge(order);', planted);
@@ -455,7 +459,7 @@ const hook = (name, input) => {
   assert.equal(status, 0, stderr);
   return stdout ? JSON.parse(stdout) : {};
 };
-const stop = (at, session = OWNER) => hook('goal-gate.js', { cwd: at.root, session_id: session, background_tasks: [] }).reason || '';
+const stop = (at, session = OWNER, more = {}) => hook('goal-gate.js', { cwd: at.root, session_id: session, background_tasks: [], ...more }).reason || '';
 
 test('Stop: a line an interrupted run left changed is put back, whatever the run\'s state; another session leaves it', async () => {
   for (const status of ['active', 'stopped', 'complete']) {
@@ -465,7 +469,25 @@ test('Stop: a line an interrupted run left changed is put back, whatever the run
     assert.notEqual(at.now(), PAY);
     const reason = stop(at);
     assert.equal(at.now(), PAY, status);
-    if (status !== 'stopped') assert.match(reason, /A mutation an interrupted command had left in src\/pay\.js was put back/, status);
+    assert.match(reason, /A mutation an interrupted command had left in src\/pay\.js was put back/, status);
+    at.clean();
+  }
+});
+
+test('Stop: what came of the line is said also at a turn end that is allowed, and one that could not be put back once per turn', async () => {
+  const waiting = { background_tasks: [{ type: 'subagent' }] };
+  for (const [marker, more] of [[{}, waiting], [{ relaunches: 3 }, {}], [{ status: 'complete', close_blocks: 3 }, {}], [{ status: 'stopped' }, {}]]) {
+    const at = project({ marker });
+    const name = JSON.stringify(marker);
+    assert.equal(stop(at, OWNER, more), '', name);
+    leaveMutated(at);
+    const reason = stop(at, OWNER, more);
+    assert.match(reason, /src\/pay\.js was put back.* Tell the user in one line.*Spanish/, name);
+    assert.equal(stop(at, OWNER, more), '', name);
+    leaveMutated(at);
+    fs.writeFileSync(at.file, `  charge(order); charge(order);\n${at.now()}`);
+    assert.match(stop(at, OWNER, more), /src\/pay\.js still holds a line/, name);
+    assert.equal(stop(at, OWNER, { ...more, stop_hook_active: true }), '', name);
     at.clean();
   }
 });
@@ -488,6 +510,11 @@ test('SessionStart: the next session in the project puts the line back, from any
   assert.match(start(path.join(at.root, 'test')), /src\/pay\.js was put back as it was\..*`node test\/once\.js`/);
   assert.equal(at.now(), PAY);
   assert.equal(start(at.root), '');
+  // It names the language of the run the project holds, when it holds one.
+  const spanish = project({ marker: {} });
+  leaveMutated(spanish);
+  assert.match(start(path.join(spanish.root, 'test')), /Tell the user in Spanish/);
+  spanish.clean();
   // Stashed with the broken line in it: the file is right now, and the copy that was put away is not.
   leaveMutated(at);
   fs.writeFileSync(at.file, PAY);

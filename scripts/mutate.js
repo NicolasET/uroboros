@@ -240,12 +240,18 @@ const withLine = (bytes, at, line) => {
   return Buffer.from(lines.join('\n'), 'latin1');
 };
 
-/** Whether `now` is `to` written over `from`, whole or up to some point: what a full disk leaves. One that is shorter than both was cut by somebody. */
+/**
+ * Whether `now` is `to` written over `from`, whole or up to some point: what a full disk leaves ('yes'). One that is shorter than
+ * both was cut by somebody (''). One that is `to` up to the end of a line can be either ('unclear'): a write cut there by chance, or
+ * a file whose last lines somebody deleted, and putting the whole file back would bring those lines back.
+ */
 function writtenOver(now, from, to) {
-  if (now.length < Math.min(from.length, to.length)) return false;
+  if (now.length < Math.min(from.length, to.length)) return '';
   let same = 0;
   while (same < now.length && same < to.length && now[same] === to[same]) same += 1;
-  return same === now.length || now.subarray(same).equals(from.subarray(same));
+  if (same < now.length) return now.subarray(same).equals(from.subarray(same)) ? 'yes' : '';
+  const atLineEnd = same < to.length && (now[same - 1] === 10 || /^\r?\n/.test(to.toString('latin1', same, same + 2)));
+  return atLineEnd ? 'unclear' : 'yes';
 }
 
 /**
@@ -271,7 +277,9 @@ function undo(cwd) {
     const mutated = withLine(original, record.at, planted);
     if (!now.equals(original)) {
       let back = original;
-      if (!writtenOver(now, original, mutated) && !writtenOver(now, mutated, original)) {
+      const half = [writtenOver(now, original, mutated), writtenOver(now, mutated, original)];
+      if (!half.includes('yes')) {
+        if (half.includes('unclear')) return result('left');
         // Edited since: the line goes back when it is the only one like it and the one it replaced is missing.
         const lines = linesOf(now);
         const [there, before] = [count(lines, planted), count(lines, was)];
@@ -356,11 +364,23 @@ function plant(root, mutation) {
 
 // ---------------------------------------------------------------- the commands
 
-/** Ends a command and everything it started: a test runner leaves workers behind when only its shell is stopped. */
-function stopTree(child) {
+/**
+ * What a command that has ended left running on Windows, where nothing groups the processes it started: each one still names the
+ * process that started it, also when that one is gone. Of the ones that name `pid`, only those started while it ran are its own,
+ * since Windows gives a number again. One started by a process in between that is gone too cannot be told, and stays.
+ */
+function leftBy(pid, from, to) {
+  const list = "Get-CimInstance Win32_Process | ForEach-Object { if ($_.CreationDate) { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } }";
+  const { stdout } = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', list], { encoding: 'utf8', windowsHide: true, timeout: 30000 });
+  return (stdout || '').split(/\r?\n/).map((line) => line.split(' ').map(Number)).filter(([, parent, since]) => parent === pid && since >= from && since <= to).map(([own]) => own);
+}
+
+/** Ends a command and everything it started: a test runner leaves workers behind when only its shell is stopped. `from` and `to`: when it started and ended, once it has. */
+function stopTree(child, from, to) {
   if (!child || !child.pid) return;
   if (process.platform === 'win32') {
-    if (child.exitCode === null) spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    const roots = child.exitCode === null ? [child.pid] : to ? leftBy(child.pid, from, to) : [];
+    for (const pid of roots) spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
   } else {
     try {
       process.kill(-child.pid, 'SIGKILL');
@@ -400,7 +420,7 @@ function runCommand(root, command, log, limit) {
       clearTimeout(timer);
       clearInterval(watch);
       // What it left running — a server, a watcher — would go on with the broken code.
-      stopTree(child);
+      stopTree(child, started, Date.now());
       running = null;
       fs.closeSync(out);
       resolve({ code, stopped, seconds: (Date.now() - started) / 1000 });

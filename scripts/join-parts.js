@@ -23,17 +23,20 @@
 // the runs' own notes: both sides' lines are kept, and what says that a run is
 // going on stays out of the copy. So do the state file and the report of the run
 // that joins them: it goes on writing both, and the copy's would only be in the
-// way when the user merges it. Node standard library only, and git 2.17 or later.
+// way when the user merges it. The project can be a folder of its repository: the
+// copy is of the whole repository, and the project is the same folder in it. Node standard library only, and git 2.17 or later.
 
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { readMarker } = require('../hooks/run-marker');
+const { findRunRoot, readMarker } = require('../hooks/run-marker');
 
 // Of the runs' own files, the ones that say one is going on: a session opened in the copy would take it up.
-const RUNNING = ['.uroboros/active-run.json', '.uroboros/intake.md', '.uroboros/parts'];
+// At any depth: a project can be a folder of its repository.
+const RUNNING = ['active-run.json', 'intake.md', 'parts/**'].map((name) => `:(top,glob)**/.uroboros/${name}`);
+const isRunFile = (file) => /(^|\/)\.uroboros\//.test(file);
 
 class CannotJoin extends Error {}
 
@@ -67,18 +70,20 @@ function snapshot(root, index) {
   return say(root, ['write-tree'], { index });
 }
 
-/** The tree of this checkout as `snapshot` takes it, with the state file and the report of its own run as HEAD has them: absent, when they were never committed. */
-function ownSnapshot(root, index) {
+/** The tree of this checkout as `snapshot` takes it, with the state file and the report of the run `project` holds — the checkout or a folder of it — as HEAD has them: absent, when they were never committed. */
+function ownSnapshot(root, project, index) {
   snapshot(root, index);
   let dir = '';
   try {
-    const marker = readMarker(root);
+    const marker = readMarker(project);
     dir = marker && typeof marker.dir === 'string' ? marker.dir.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '') : '';
   } catch (_) {
     // no run is recorded here
   }
   if (/^\.uroboros\/[^/]+$/.test(dir)) {
-    for (const file of [`${dir}/loop-state.md`, `${dir}/loop-report.md`]) {
+    const inside = path.relative(root, project).split(path.sep).filter(Boolean);
+    for (const name of ['loop-state.md', 'loop-report.md']) {
+      const file = [...inside, dir, name].join('/');
       const committed = say(root, ['ls-tree', 'HEAD', '--', file]).split(/[ \t]/);
       if (committed.length > 2) git(root, ['update-index', '--add', '--cacheinfo', `${committed[0]},${committed[2]},${file}`], { index });
       else git(root, ['update-index', '--force-remove', '--', file], { index });
@@ -103,9 +108,9 @@ function leftOut(root, tree, who) {
   });
 }
 
-/** The files that differ between two trees, outside `.uroboros/`. */
+/** The files that differ between two trees, the runs' own notes left out. */
 function changed(root, from, to) {
-  return say(root, ['-c', 'core.quotePath=false', 'diff-tree', '-r', '--no-renames', '--name-only', '-z', from, to]).split('\0').filter((file) => file && !file.startsWith('.uroboros/'));
+  return say(root, ['-c', 'core.quotePath=false', 'diff-tree', '-r', '--no-renames', '--name-only', '-z', from, to]).split('\0').filter((file) => file && !isRunFile(file));
 }
 
 
@@ -121,7 +126,7 @@ function join(root, dir, base, ours, theirs, name, conflicts) {
   }
   const set = [];
   for (const [file, { 1: was, 2: our, 3: their }] of files) {
-    const mine = file.startsWith('.uroboros/');
+    const mine = isRunFile(file);
     const keep = (one, why) => {
       set.push(`${one.mode} ${one.id} 0\t${file}\0`);
       if (!mine) conflicts.push({ file, why });
@@ -170,6 +175,13 @@ function worktreesOf(root) {
   });
 }
 
+/** The folder of the checkout at `root` whose run a command at `cwd` belongs to: the nearest one with a run, `cwd` or above it; `root` when there is none. */
+function projectOf(cwd, root) {
+  const found = real(findRunRoot(cwd) || root);
+  const way = path.relative(root, found);
+  return way.split(path.sep)[0] === '..' || path.isAbsolute(way) ? root : found;
+}
+
 /** Joins the checkout at `cwd` and the worktrees `parts` in a new worktree; returns { path, tree, shared, conflicts, missing }. */
 function joinParts(cwd, name, parts) {
   if (!/^[A-Za-z0-9][\w.-]*$/.test(name || '')) throw new CannotJoin('it needs a name for the copy, with no slash or space in it');
@@ -188,7 +200,7 @@ function joinParts(cwd, name, parts) {
   try {
     const index = path.join(dir, 'snapshot.index');
     const head = say(root, ['rev-parse', 'HEAD']);
-    const mine = ownSnapshot(root, index);
+    const mine = ownSnapshot(root, projectOf(cwd, root), index);
     const conflicts = [];
     const missing = leftOut(root, mine, 'this checkout');
     const touched = new Map(); // file → who changed it

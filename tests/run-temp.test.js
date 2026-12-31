@@ -196,15 +196,17 @@ test('a link in the place of the folder is refused, and what it points at is lef
 const wait = (ms) => spawnSync(process.execPath, ['-e', `setTimeout(() => {}, ${ms})`]);
 
 /** Ends a turn of `session` in the project. The hook deletes the folder in a process of its own: wait for it to go when it should, and long enough to see it stay when it should not. */
-function stop(at, dir, session, gone) {
-  const result = spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ cwd: at.root, session_id: session, background_tasks: [] }), env: at.env, encoding: 'utf8' });
+function stop(at, dir, session, gone, tasks = []) {
+  const result = spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ cwd: at.root, session_id: session, background_tasks: tasks }), env: at.env, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   if (!gone) wait(700);
   for (let i = 0; gone && i < 50 && (fs.existsSync(dir) || fs.existsSync(`${dir}.json`)); i++) wait(100);
 }
 
 test('Stop: a run that is over loses its folder; one still active, or another session, keeps it', () => {
-  for (const [marker, session, gone] of [
+  for (const [marker, session, gone, tasks] of [
+    // Something of it still works, such as the check of its parts together, which runs in that folder.
+    [{ status: 'complete' }, OWNER, false, [{ type: 'shell' }]],
     [{ mode: 'prune', status: 'complete' }, OWNER, true],
     [{ status: 'stopped' }, OWNER, true],
     [{ status: 'stopped' }, 'someone-else', false],
@@ -214,7 +216,7 @@ test('Stop: a run that is over loses its folder; one still active, or another se
     try {
       const dir = sweep(at, 'baseline')['TEMP DIR'];
       leave(dir, 'scenes-Ab3xZ9');
-      stop(at, dir, session, gone);
+      stop(at, dir, session, gone, tasks);
       assert.equal(fs.existsSync(dir), !gone, JSON.stringify(marker));
       assert.equal(fs.existsSync(`${dir}.json`), !gone, JSON.stringify(marker));
     } finally {

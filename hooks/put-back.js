@@ -13,6 +13,17 @@
 'use strict';
 
 const path = require('path');
+const { findRunRoot, readMarker, runLanguage } = require('./run-marker');
+
+/** The language of the run the project at `cwd` holds; '' when it holds none, or on any doubt. */
+function languageOf(cwd) {
+  try {
+    const root = findRunRoot(cwd);
+    return root ? runLanguage(root, readMarker(root)) : '';
+  } catch (_) {
+    return '';
+  }
+}
 
 let raw = '';
 process.stdin.setEncoding('utf8');
@@ -28,6 +39,7 @@ process.stdin.on('end', () => {
     if (state === 'restored') said = `${had}; ${file} was put back as it was. What this command built from the broken line may still be there, and running it again builds it anew: \`${run}\`.`;
     if (state === 'gone') said = `${had}, and ${file} no longer holds it. If the user put that file away and did not put the line right (a stash, another branch, a copy), that copy still says \`${planted}\` where it said \`${was}\`: tell them.`;
     if (state === 'left') said = `${had}, and it could not be put back: the file changed since, is not there, or cannot be written. The file as it was before is ${original}. The user has to know before that code is used. Once that line is right, \`node "${path.join(__dirname, '..', 'scripts', 'mutate.js')}" done\` ends this notice.`;
+    if (said) said += ` Tell the user in ${languageOf(cwd) || 'the language they write in'}: this notice is in English because the plugin's are.`;
   } catch (_) {
     // unreadable input, or a file that cannot be read now: the next start looks again
   }

@@ -159,16 +159,17 @@ A run executes the project's checks many times — the baseline, every round, th
 
 ## Closing the run
 
-When verification passes and no error found while testing waits for an answer or a fix in this run (verify protocol), write the closing record in `loop-state.md`, and only then set the marker's `status` to `"complete"`. The record opens with three lines, each naming the snapshot its step ran on (Stale results; `unavailable` without snapshots), and a fourth that says where the Loop Report is:
+When verification passes and no error found while testing waits for an answer or a fix in this run (verify protocol), write the closing record in `loop-state.md`, and only then set the marker's `status` to `"complete"`. The record opens with four lines, each naming the snapshot its step ran on (Stale results; `unavailable` without snapshots), and a fifth that says where the Loop Report is:
 
 ```
 CLOSE REVIEW: CLEAN on tree <the tree the last review returned CLEAN for>
+CLOSE MUTATIONS: <tried | none> on tree <that same tree>
 CLOSE GATE: <green | no gate> on tree <the tree the whole gate last passed on, its closing checks included; with no gate, the review's>
 CLOSE VERIFICATION: passed on tree <the tree taken before the last verification (verify protocol, V1)>
 LOOP REPORT: pending
 ```
 
-`green` is the gate of step A2, the checks it leaves out left out; with scenarios left `not-run` (verify protocol, V4) the third line reads `passed, <n> scenarios not verified, on tree <id>`. A line is written only for a step that ran with that result. A prompt that asks for a step does not make it run, so the Stop hook reads the record before the session stops (`hooks/close-check.js`): a missing line, a gate passed on another tree than the review's, or a project file modified or deleted since the verification's tree holds the close back and says what it found — at most three times, counted in the marker's `close_blocks`. A run closed again (implement protocol, After the run closes) writes four new lines below the earlier ones: the hook reads the last of each.
+`tried` says that each mutation that `CLEAN` named has its outcome, and `none` that it named none or that no gate command runs tests (implement protocol, Mutations). `green` is the gate of step A2, the checks it leaves out left out; with scenarios left `not-run` (verify protocol, V4) the fourth line reads `passed, <n> scenarios not verified, on tree <id>`. A line is written only for a step that ran with that result. A prompt that asks for a step does not make it run, so the Stop hook reads the record before the session stops (`hooks/close-check.js`): a missing line, a mutation still to try, a gate passed or mutations tried on another tree than the review's, or a project file modified or deleted since the verification's tree holds the close back and says what it found — at most three times, counted in the marker's `close_blocks`. A run closed again (implement protocol, After the run closes) writes five new lines below the earlier ones: the hook reads the last of each.
 
 **The run ends when its Loop Report is delivered, not before.** `LOOP REPORT` reads `pending` until you have printed the report, `waits for <slug>, …` while a part is still working (parts protocol, P5), and `delivered` once it is printed: edit the line then, as your last tool call, and end with the line `loop-report.md` gives. The Stop hook reads it in the same check, so a closed run whose report is `pending`, or that has no such line below its last `CLOSE VERIFICATION`, is held back too, and a resume or a compaction finds that the report is still owed.
 

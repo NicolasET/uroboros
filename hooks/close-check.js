@@ -4,7 +4,8 @@
 // closing record states each one with the snapshot it ran on (loop protocol,
 // Closing the run), and this check reads it: the three lines are there, the gate
 // passed on the tree the review judged, and no file of the project was modified
-// or deleted since the tree the verification used. Below them, the record says
+// or deleted since the tree the verification used. A line of its own says that the
+// tests were tried on broken code, on that same tree. Below them, the record says
 // whether the Loop Report was delivered, which is where a run ends. Node standard
 // library only.
 //
@@ -78,10 +79,11 @@ function closingRecord(stateText) {
 }
 
 // A run closes as its own version asked: a session resumed after an update would otherwise be held back for lines nobody was
-// asked to write. So: the first version whose runs write a closing record, and the last one whose record says nothing of the
-// Loop Report.
+// asked to write. So: the first version whose runs write a closing record, the last one whose record says nothing of the Loop
+// Report, and the last one that never broke the product to try its tests.
 const FIRST_WITH_RECORD = [1, 15, 0];
 const LAST_WITHOUT_REPORT = [1, 21, 0];
+const LAST_WITHOUT_MUTATIONS = [1, 21, 0];
 
 /** The version the run last ran on, as [major, minor, patch]: the last one on the state file's `UROBOROS:` line (intake protocol); null without one. */
 function versionOf(stateText) {
@@ -149,6 +151,13 @@ function mutations(stateText) {
   return /^\W*MUTATIONS:/m.test(stateText) ? '' : null;
 }
 
+/** The tree this close's `CLOSE MUTATIONS` line names; null when it has none. One above the `CLOSE VERIFICATION` of an earlier close is that close's. */
+function mutationsTree(stateText) {
+  const closes = [...stateText.matchAll(/^CLOSE VERIFICATION:/gm)].map((line) => line.index);
+  const line = [...stateText.matchAll(new RegExp(`^CLOSE MUTATIONS: (?:tried|none) on tree ${TREE}[ \\t]*$`, 'gm'))].pop();
+  return line && (closes.length < 2 || line.index > closes[closes.length - 2]) ? line[1] : null;
+}
+
 const named = (files) => files.slice(0, 5).map((f) => f.file).join(', ') + (files.length > 5 ? ` and ${files.length - 5} more` : '');
 
 /**
@@ -171,13 +180,19 @@ function closeProblems(root, run) {
   if (sinceReview && sinceReview.length) {
     problems.push(`the gate's tree (${record.gate}) and the review's (${record.review}) differ in ${named(sinceReview)}: the gate that counts is the one run on the tree the review returned CLEAN for`);
   }
-  // A run that narrows its rounds' gate is one whose version tries mutations: an earlier version's was never asked for them.
-  if (/^\W*ROUND GATE:/m.test(stateText)) {
-    const tried = mutations(stateText);
+  // An earlier version's run was never asked for mutations. Without a version, one that narrows its rounds' gate or records any was.
+  const tried = mutations(stateText);
+  if (version ? earlier(LAST_WITHOUT_MUTATIONS, version) || tried !== null : tried !== null || /^\W*ROUND GATE:/m.test(stateText)) {
+    const triedOn = mutationsTree(stateText);
+    const sinceTried = changedBetween(root, record.review, triedOn);
     if (tried === null) {
       problems.push(`${stateFile} does not say whether the tests notice when the code is wrong: it has neither "### Mutations" nor "MUTATIONS: none" (implement protocol, Mutations)`);
-    } else if (/\bto try\b/.test(tried)) {
+    } else if (/^[^\w\n]*to try:/m.test(tried)) {
       problems.push(`${stateFile} still has mutations "to try" (implement protocol, Mutations)`);
+    } else if (triedOn === null) {
+      problems.push(`${stateFile} has no CLOSE MUTATIONS line in this closing record (loop protocol, Closing the run)`);
+    } else if (sinceTried && sinceTried.length) {
+      problems.push(`the tree the mutations were tried on (${triedOn}) and the review's (${record.review}) differ in ${named(sinceTried)}: what tells that the tests notice is the mutations of the tree the review returned CLEAN for (implement protocol, Mutations)`);
     }
   }
   const now = record.verification === 'unavailable' ? null : snapshot(root);

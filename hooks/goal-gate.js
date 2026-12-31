@@ -11,8 +11,9 @@
 // stop input lists what is in flight (`background_tasks`, each with a `type`),
 // so that turn end is allowed and not counted as a relaunch. Only `subagent`
 // and `shell` count: the orchestrator starts nothing else, and a task of
-// another type may never end. `stop_hook_active` is not read: the relaunch
-// cap below already bounds how often this hook blocks.
+// another type may never end. `stop_hook_active` bounds only what this hook says
+// of a line it could not put back (below): the relaunch cap and CLOSE_BLOCKS
+// bound the rest.
 //
 // A run the orchestrator marked "complete" is checked once before the session
 // stops: its closing record must hold (hooks/close-check.js). A close that does
@@ -32,6 +33,8 @@
 // A line of the product a run broke on purpose to try its tests, and that an
 // interrupted script left broken, is put back at every turn end of the session,
 // whatever the run's state (scripts/mutate.js): it must never reach the user.
+// What came of it is always said, also at a turn end that would be allowed: once
+// the line is back its record is gone, and nobody could say it later.
 //
 // The reason it gives is English and names the run's language, so the
 // relaunched orchestrator keeps writing to the user in it.
@@ -68,13 +71,27 @@ function putBackMutation(cwd) {
     const { undo, SAID } = require(path.join(__dirname, '..', 'scripts', 'mutate.js'));
     const result = undo(cwd);
     const { state, file, original } = result;
-    if (state === 'restored') return { restored: ` A mutation an interrupted command had left in ${file} was put back: run the mutations again (implement protocol, Mutations).`, left: '' };
+    if (state === 'restored') return { restored: ` A mutation an interrupted command had left in ${file} was put back: if the run goes on, run the mutations again (implement protocol, Mutations).`, left: '' };
     if (state === 'gone') return { restored: ` ${SAID.gone(result)}.`, left: '' };
     if (state === 'left') return { restored: '', left: `${file} still holds a line a mutation broke on purpose, and it could not be put back: put it right by hand from ${original}, then run scripts/mutate.js with "done" (implement protocol, Mutations)` };
   } catch (_) {
     // the record stays; a resume tries again
   }
   return { restored: '', left: '' };
+}
+
+/**
+ * Lets the session stop, unless there is something to say of a line that was broken on purpose: then the turn goes on for that
+ * alone. A line that could not be put back is said once per turn (`again`: this hook already made the turn go on), since it
+ * stays so until somebody edits the file.
+ */
+function letGo(cwd, run, mutation, again) {
+  const said = mutation.restored || (mutation.left && !again ? ` ${mutation.left}.` : '');
+  if (said) {
+    const reason = `Uroboros run "${run.feature || 'unknown'}" had broken a line of the product on purpose, to test its tests, and was interrupted.${said} Tell the user in one line; nothing else of the run changes, and the turn can end.`;
+    process.stdout.write(JSON.stringify({ decision: 'block', reason: reason + languageNote(cwd, run) }));
+  }
+  allow();
 }
 
 const WAIT_TYPES = new Set(['subagent', 'shell']);
@@ -98,11 +115,13 @@ process.stdin.on('end', () => {
   let cwd = process.cwd();
   let sessionId = '';
   let backgroundTasks; // undefined: this Claude Code version does not report them
+  let again = false; // this turn already goes on because of a Stop hook
   try {
     const input = JSON.parse(raw);
     if (typeof input.cwd === 'string' && input.cwd) cwd = input.cwd;
     if (typeof input.session_id === 'string') sessionId = input.session_id;
     if (Array.isArray(input.background_tasks)) backgroundTasks = input.background_tasks;
+    again = input.stop_hook_active === true;
   } catch (_) {
     // stdin was not JSON — fall back to process cwd; no session id means
     // the owner check below allows the stop
@@ -119,8 +138,9 @@ process.stdin.on('end', () => {
 
   if (!run || (run.status !== 'active' && run.status !== 'complete')) {
     if (run && run.status === 'stopped' && sessionId && run.session_id === sessionId) {
-      putBackMutation(cwd);
       removeRunTemp(cwd);
+      letGo(cwd, run, putBackMutation(cwd), again);
+      return;
     }
     allow();
     return;
@@ -153,7 +173,7 @@ process.stdin.on('end', () => {
   // one it closed on; its report is asked for once nothing is in flight.
   const waiting = Boolean(backgroundTasks) && backgroundTasks.some(isWait);
   if (waiting && run.status !== 'complete') {
-    allow();
+    letGo(cwd, run, mutation, again);
     return;
   }
 
@@ -161,14 +181,19 @@ process.stdin.on('end', () => {
     // The close of a run: its record, checked once per closing record, and its
     // report, read at every turn end until it is delivered. Any doubt — a
     // prune, no state file, no git, a marker that cannot be written — allows it.
+    // The run's temporary folder stays while something of the run still works:
+    // the check of the parts together runs in it (parts protocol, P6).
+    const over = () => {
+      if (!waiting) removeRunTemp(cwd);
+      letGo(cwd, run, mutation, again);
+    };
     const key = isRun ? recordKey(cwd, run) : '';
     const blocks = Number.isFinite(run.close_blocks) ? run.close_blocks : 0;
     const checked = Boolean(key) && run.close_checked === key;
     const unsaid = isRun && !waiting && reportUnsaid(cwd, run);
     const owed = unsaid || (isRun && !waiting && reportOwed(cwd, run) === 'pending');
     if (!isRun || (checked && !owed) || blocks >= CLOSE_BLOCKS) {
-      removeRunTemp(cwd);
-      allow();
+      over();
       return;
     }
     const problems = checked ? [] : [...(isRun && mutation.left ? [mutation.left] : []), ...closeProblems(cwd, run)];
@@ -177,12 +202,11 @@ process.stdin.on('end', () => {
     try {
       fs.writeFileSync(markerPath, JSON.stringify(run, null, 2) + '\n');
     } catch (_) {
-      allow();
+      letGo(cwd, run, mutation, again);
       return;
     }
     if (!problems.length && !owed) {
-      removeRunTemp(cwd);
-      allow();
+      over();
       return;
     }
     const count = `(check ${run.close_blocks}/${CLOSE_BLOCKS})`;
@@ -201,7 +225,7 @@ process.stdin.on('end', () => {
       (run.close_blocks >= CLOSE_BLOCKS
         ? ` This is the last time the close is held back: if the run closes as it is, tell the user plainly what it closes without.`
         : '');
-    process.stdout.write(JSON.stringify({ decision: 'block', reason: closeReason + mutation.restored + languageNote(cwd, run) }));
+    process.stdout.write(JSON.stringify({ decision: 'block', reason: closeReason + mutation.restored + (mutation.left && !problems.length ? ` ${mutation.left}.` : '') + languageNote(cwd, run) }));
     process.exit(0);
     return;
   }
@@ -213,7 +237,7 @@ process.stdin.on('end', () => {
   const max = Number.isFinite(run.rounds_max) ? run.rounds_max : run.rounds_max === null ? NULL_CAP : 3;
   const relaunches = Number.isFinite(run.relaunches) ? run.relaunches : 0;
   if (relaunches >= max) {
-    allow();
+    letGo(cwd, run, mutation, again);
     return;
   }
 
@@ -223,7 +247,7 @@ process.stdin.on('end', () => {
   } catch (_) {
     // If the relaunch counter cannot be persisted, the cap cannot be
     // enforced — allow the stop rather than risk an unbounded loop.
-    allow();
+    letGo(cwd, run, mutation, again);
     return;
   }
 

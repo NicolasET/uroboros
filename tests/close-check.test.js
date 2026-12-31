@@ -36,6 +36,10 @@ const write = (root, rel, text) => {
 
 const whole = (tree) => [`CLOSE REVIEW: CLEAN on tree ${tree}`, `CLOSE GATE: green on tree ${tree}`, `CLOSE VERIFICATION: passed on tree ${tree}`];
 
+/** What a run that tried its tests on broken code writes: the state file's lines, and the closing record with its line for them. */
+const TRIED = ['MUTATIONS: none — no test command'];
+const tried = (tree) => [`CLOSE MUTATIONS: none on tree ${tree}`, ...whole(tree)];
+
 /** A git project with product files and a run of SESSION marked "complete"; `record(tree)` gives the state file's closing lines, `head` the lines above them. */
 function project({ record = whole, marker = {}, repo = true, head = ['LANGUAGE: Spanish'] } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'uroboros-close-'));
@@ -136,11 +140,11 @@ test("a gate that passed on another tree than the review's holds the close back"
 });
 
 test('a run whose rounds narrow the gate says before it closes whether its tests notice broken code', () => {
-  const head = (...lines) => project({ head: ['LANGUAGE: Spanish', '- **ROUND GATE:**', '  - `npm test` → `npx jest --findRelatedTests <files>`', ...lines] });
+  const head = (...lines) => project({ record: tried, head: ['LANGUAGE: Spanish', '- **ROUND GATE:**', '  - `npm test` → `npx jest --findRelatedTests <files>`', ...lines] });
   const cases = [
     [[], /does not say whether the tests notice when the code is wrong/],
-    [['### Mutations', '- AC-1: src/app.js:1 `a = 1` → `a = 2` — to try', '### Notes'], /still has mutations "to try"/],
-    [['### Mutations', 'on tree abc1234', '- AC-1: src/app.js:1 `a = 1` → `a = 2` — noticed', '### Notes', 'one more thing to try']],
+    [['### Mutations', '- to try: AC-1 — src/app.js:1 `a = 1` → `a = 2`', '### Notes'], /still has mutations "to try"/],
+    [['### Mutations', 'on tree abc1234', '- noticed: AC-1 — src/app.js:1 `a = 1` → `a = 2`, test "asks to try again"', '- not tried: AC-2 — nothing to try it with', '### Notes', '- to try: another day']],
     [['MUTATIONS: none — no test command']],
   ];
   for (const [lines, problem] of cases) {
@@ -150,7 +154,27 @@ test('a run whose rounds narrow the gate says before it closes whether its tests
     if (problem) assert.match(reason, problem);
     clean(root);
   }
-  // The other cases of this file have no ROUND GATE: an earlier version's run is asked for nothing.
+  // The other cases of this file have neither a version nor a ROUND GATE: an earlier version's run is asked for nothing.
+});
+
+test('a run whose version tries mutations closes only with their line, on the tree of its own last review', () => {
+  const closes = (record, version = '1.22.0') => project({ record: (tree) => [...record(tree), 'LOOP REPORT: delivered'], head: [`UROBOROS: ${version}`, 'LANGUAGE: Spanish', ...(version === '1.21.0' ? [] : TRIED)] });
+  const without = closes(whole);
+  assert.match(stop(without.root).reason, /no CLOSE MUTATIONS line in this closing record/);
+  // Closed, reopened and closed again: the first close's line does not stand for the second.
+  const again = closes((tree) => [...tried(tree), 'LOOP REPORT: delivered', '', '## Closing record', ...whole(tree)]);
+  assert.match(stop(again.root).reason, /no CLOSE MUTATIONS line in this closing record/);
+  const right = closes(tried);
+  assert.equal(stop(right.root).blocked, false);
+  const old = closes(whole, '1.21.0');
+  assert.equal(stop(old.root).blocked, false);
+  // Tried before the last fix, which the review then saw.
+  const { root, tree } = closes(tried);
+  write(root, 'src/app.js', 'export const a = 2;\n');
+  const later = snapshot(root);
+  write(root, STATE, ['UROBOROS: 1.22.0', ...TRIED, '## Closing record', `CLOSE MUTATIONS: tried on tree ${tree}`, ...whole(later), 'LOOP REPORT: delivered', ''].join('\n'));
+  assert.match(stop(root).reason, /the tree the mutations were tried on .* and the review's .* differ in src\/app\.js/);
+  clean(without.root, again.root, right.root, old.root, root);
 });
 
 test('a reopened run is read by its last record, and the other forms of the lines are accepted', () => {
@@ -290,13 +314,13 @@ test('a reopened run owes the report of its last close: the line of an earlier o
   const resumed = project({ record: (tree) => [...whole(tree), 'LOOP REPORT: pending', 'JOINT REPORT: pending'] });
   assert.match(stop(resumed.root).reason, /LOOP REPORT: pending/);
   // The same run reopened here after its joint report: that line is of the first close.
-  const joint = project({ head: ['UROBOROS: 1.21.0; resumed on 1.22.0 at round 4'], record: (tree) => [...whole(tree), 'JOINT REPORT: done', ...whole(tree)] });
+  const joint = project({ head: ['UROBOROS: 1.21.0; resumed on 1.22.0 at round 4', ...TRIED], record: (tree) => [...whole(tree), 'JOINT REPORT: done', ...tried(tree)] });
   assert.match(stop(joint.root).reason, UNSAID);
   clean(forgot.root, owed.root, delivered.root, resumed.root, joint.root);
 });
 
 test('a run whose version says where its Loop Report is has to say it, with or without ERRORS; one of an earlier version does not', () => {
-  const closes = (version) => project({ head: [`UROBOROS: ${version}`, 'LANGUAGE: Spanish'] });
+  const closes = (version) => project({ record: tried, head: [`UROBOROS: ${version}`, 'LANGUAGE: Spanish', ...TRIED] });
   for (const version of ['1.21.1', '1.22.0', '2.0.0', '1.20.0; resumed on 1.22.0 at round 2']) {
     const { root } = closes(version);
     assert.match(stop(root).reason, UNSAID, version);

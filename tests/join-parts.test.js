@@ -154,6 +154,27 @@ test("the joining run's own state file and report stay out, so that merging the 
   }
 });
 
+test('a project that is a folder of its repository: the runs\' own files in it are treated as at the top', () => {
+  const { root, at, clean } = repository(['b']);
+  const shop = path.join(root, 'apps', 'shop');
+  write(shop, '.uroboros/active-run.json', JSON.stringify({ mode: 'goal', dir: '.uroboros/f', status: 'complete' }));
+  write(shop, '.uroboros/f/goal.md', 'goal\n');
+  write(shop, '.uroboros/f/loop-state.md', 'LOOP REPORT: pending\n');
+  write(shop, '.uroboros/parts/b/intake.md', 'b\n');
+  write(shop, '.uroboros/project-notes.md', 'note of a\n');
+  write(at.b, 'apps/shop/.uroboros/active-run.json', '{}');
+  write(at.b, 'apps/shop/.uroboros/project-notes.md', 'note of b\n');
+  write(at.b, 'apps/shop/b.txt', 'b\n');
+  const { out, copy } = join(shop, 'j', at.b);
+  assert.match(out, /^SHARED: none\nCONFLICT: none$/m);
+  assert.equal(copy, path.join(root, '.claude', 'worktrees', 'j'));
+  assert.deepEqual(fs.readdirSync(path.join(copy, 'apps/shop/.uroboros')).sort(), ['f', 'project-notes.md']);
+  assert.deepEqual(fs.readdirSync(path.join(copy, 'apps/shop/.uroboros/f')), ['goal.md']);
+  assert.equal(read(copy, 'apps/shop/.uroboros/project-notes.md'), 'note of a\nnote of b\n');
+  assert.equal(read(copy, 'apps/shop/b.txt'), 'b\n');
+  clean();
+});
+
 test('a repository inside the project is said to be left out when git does not take its content', () => {
   const { root, at, clean } = repository(['b', 'c']);
   const library = `${root}-library`;
